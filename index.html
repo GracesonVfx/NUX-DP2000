@@ -1,0 +1,3101 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#121316">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="DP-2000">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="icon" href="icon-192.png">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <title>DP-2000 | 8-Pad Digital Percussion & Sample Player</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --chassis-bg: #5a6065;
+            --chassis-dark: #3f4448;
+            --pad-bg: #222528;
+            --pad-hover: #292d30;
+            --pad-active: #1a1c1e;
+            --led-off: #4a5056;
+            --led-red: #ff2a4b;
+            --led-cyan: #00f0ff;
+            --led-amber: #ffb800;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #121316;
+            color: #e2e8f0;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            touch-action: manipulation;
+        }
+
+        .mono-font {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Hardware Metallic Chassis Texture */
+        .hardware-chassis {
+            background: linear-gradient(165deg, #686e74 0%, #4e5358 45%, #3c4045 100%);
+            box-shadow: 
+                inset 0 2px 3px rgba(255,255,255,0.25),
+                inset 0 -4px 8px rgba(0,0,0,0.6),
+                0 20px 50px rgba(0,0,0,0.85);
+            border: 2px solid #2b2e31;
+        }
+
+        /* Recessed Pad Bay */
+        .pad-bay {
+            background: #141618;
+            box-shadow: inset 0 4px 12px rgba(0,0,0,0.9), 0 1px 0 rgba(255,255,255,0.15);
+        }
+
+        /* Matte Rubber Drum Pad */
+        .drum-pad {
+            background: radial-gradient(circle at 50% 35%, #2d3135 0%, #202326 70%, #191b1d 100%);
+            box-shadow: 
+                inset 0 1px 2px rgba(255,255,255,0.12),
+                inset 0 -3px 6px rgba(0,0,0,0.7),
+                0 4px 8px rgba(0,0,0,0.6);
+            border: 1.5px solid #151719;
+            transition: transform 0.04s ease-out, box-shadow 0.06s ease-out, border-color 0.15s ease;
+            position: relative;
+            touch-action: none;
+        }
+
+        .drum-pad:active, .drum-pad.pad-triggered {
+            transform: scale(0.978) translateY(2px);
+            background: radial-gradient(circle at 50% 50%, #34393e 0%, #1c1e21 80%);
+            box-shadow: 
+                inset 0 2px 8px rgba(0,0,0,0.85),
+                0 1px 2px rgba(0,0,0,0.5);
+        }
+
+        .drum-pad.pad-selected-edit {
+            border-color: #00f0ff;
+            box-shadow: 
+                inset 0 0 14px rgba(0, 240, 255, 0.2),
+                0 0 12px rgba(0, 240, 255, 0.25);
+        }
+
+        .drum-pad.drag-over {
+            border-color: #ffb800 !important;
+            background: radial-gradient(circle at 50% 50%, #3d3522 0%, #201d15 85%);
+        }
+
+        /* Corner LED Indicator like NUX DP-2000 */
+        .pad-led {
+            width: 13px;
+            height: 13px;
+            border-radius: 9999px;
+            background: radial-gradient(circle at 35% 35%, #9aa1a8, #585e64);
+            box-shadow: inset 0 1px 2px rgba(0,0,0,0.8), 0 1px 1px rgba(255,255,255,0.1);
+            transition: background 0.05s ease, box-shadow 0.05s ease;
+        }
+
+        .pad-led.led-hit {
+            background: radial-gradient(circle at 35% 35%, #fff5f7, #ff2a4b 60%, #b8001f);
+            box-shadow: 0 0 14px #ff2a4b, 0 0 26px #ff2a4b, inset 0 0 4px #ffffff;
+        }
+
+        .pad-led.led-selected {
+            background: radial-gradient(circle at 35% 35%, #e6feff, #00f0ff 65%, #007799);
+            box-shadow: 0 0 10px #00f0ff, 0 0 18px rgba(0, 240, 255, 0.7);
+        }
+
+        .pad-led.led-custom {
+            background: radial-gradient(circle at 35% 35%, #fff8e6, #ffb800 65%, #996300);
+            box-shadow: 0 0 8px rgba(255, 184, 0, 0.75);
+        }
+
+        /* Metallic Hardware Button */
+        .hw-btn {
+            background: linear-gradient(180deg, #b5bcc2 0%, #8c9399 50%, #72787e 100%);
+            color: #16181a;
+            border: 1px solid #2e3236;
+            box-shadow: 
+                inset 0 1px 1px rgba(255,255,255,0.7),
+                0 2px 4px rgba(0,0,0,0.5);
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            transition: all 0.1s ease;
+        }
+
+        .hw-btn:hover {
+            filter: brightness(1.06);
+        }
+
+        .hw-btn:active, .hw-btn.active {
+            transform: translateY(1px);
+            background: linear-gradient(180deg, #72787e 0%, #8c9399 100%);
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.6);
+        }
+
+        .hw-btn.active-glow-red {
+            background: linear-gradient(180deg, #ff4b66 0%, #cc1430 100%);
+            color: white;
+            border-color: #ff8597;
+            box-shadow: 0 0 12px rgba(255, 42, 75, 0.6), inset 0 1px 1px rgba(255,255,255,0.4);
+        }
+
+        .hw-btn.active-glow-cyan {
+            background: linear-gradient(180deg, #1ad9e6 0%, #008fa3 100%);
+            color: #041619;
+            border-color: #8bf7ff;
+            box-shadow: 0 0 12px rgba(0, 240, 255, 0.6), inset 0 1px 1px rgba(255,255,255,0.5);
+        }
+
+        /* Silver Brushed Rotary Knob */
+        .rotary-knob-outer {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: conic-gradient(
+                #d7dde2 0deg, #8b9298 45deg, #eef2f5 90deg, 
+                #767c82 135deg, #d7dde2 180deg, #8b9298 225deg, 
+                #eef2f5 270deg, #767c82 315deg, #d7dde2 360deg
+            );
+            box-shadow: 
+                0 5px 10px rgba(0,0,0,0.65),
+                inset 0 1px 2px rgba(255,255,255,0.8),
+                0 0 0 3px #2d3135;
+            position: relative;
+            cursor: ns-resize;
+        }
+
+        .rotary-knob-indicator {
+            position: absolute;
+            top: 4px;
+            left: 50%;
+            width: 3px;
+            height: 12px;
+            margin-left: -1.5px;
+            background: #ff2a4b;
+            border-radius: 2px;
+            box-shadow: 0 0 4px rgba(255,42,75,0.8);
+            transform-origin: 50% 20px;
+        }
+
+        /* LCD Screen */
+        .lcd-screen {
+            background: linear-gradient(180deg, #0b1319 0%, #0f1c24 100%);
+            border: 3px solid #1e2226;
+            box-shadow: 
+                inset 0 3px 10px rgba(0,0,0,0.95),
+                0 1px 0 rgba(255,255,255,0.2);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .lcd-screen::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(255,255,255,0.05) 0%, transparent 45%);
+            pointer-events: none;
+        }
+
+        /* Custom Sliders for DSP */
+        input[type=range].dsp-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            background: #1e2328;
+            border-radius: 999px;
+            outline: none;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.8);
+        }
+
+        input[type=range].dsp-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: linear-gradient(180deg, #e2e8f0 0%, #94a3b8 100%);
+            border: 2px solid #00f0ff;
+            box-shadow: 0 0 8px rgba(0, 240, 255, 0.6);
+            cursor: pointer;
+        }
+
+        /* MIDI Status Indicator */
+        .midi-badge {
+            transition: background 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
+        }
+        .midi-badge.midi-active {
+            background: rgba(0,240,100,0.15);
+            border-color: rgba(0,240,100,0.5);
+            color: #00f064;
+            box-shadow: 0 0 8px rgba(0,240,100,0.3);
+        }
+        .midi-badge.midi-hit {
+            background: rgba(255,184,0,0.25);
+            border-color: rgba(255,184,0,0.6);
+            color: #ffb800;
+            box-shadow: 0 0 10px rgba(255,184,0,0.5);
+        }
+        .midi-badge.midi-error {
+            background: rgba(255,42,75,0.15);
+            border-color: rgba(255,42,75,0.4);
+            color: #ff2a4b;
+        }
+
+        /* MIDI Learn mode highlight */
+        .midi-learn-active .drum-pad {
+            outline: 2px dashed #ffb800;
+            outline-offset: 2px;
+            animation: midiLearnPulse 1s ease-in-out infinite alternate;
+        }
+        @keyframes midiLearnPulse {
+            from { outline-color: rgba(255,184,0,0.5); }
+            to   { outline-color: rgba(255,184,0,1.0); }
+        }
+
+        /* Fullscreen Horizontal Performance Mode adjustments */
+        .performance-fullscreen {
+            height: 100dvh !important;
+            max-width: 100vw !important;
+            padding: 6px !important;
+            border-radius: 0 !important;
+            display: flex !important;
+            flex-direction: column !important;
+        }
+
+        .performance-fullscreen .pad-grid-container {
+            flex: 1 1 auto !important;
+            height: 100% !important;
+        }
+
+        /* Portrait 2x4 vs Landscape 4x2 grid classes */
+        .grid-landscape {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            grid-template-rows: repeat(2, minmax(0, 1fr));
+        }
+
+        .grid-portrait {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-rows: repeat(4, minmax(0, 1fr));
+        }
+    
+        .lib-ic{width:36px;height:30px;border-radius:6px;background:rgba(0,0,0,.4);color:#cbd5e1;border:1px solid rgba(255,255,255,.12);font-size:12px;display:inline-flex;align-items:center;justify-content:center}
+        .lib-ic:hover{color:#67e8f9;background:rgba(0,240,255,.12)}
+        .lib-ic.danger:hover{color:#fb7185;background:rgba(255,42,75,.12)}
+        body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-1.5 sm:p-4 select-none">
+
+    <!-- Hidden File Input for Single or Batch WAV/Audio Upload -->
+    <input type="file" id="padFileInput" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a" class="hidden">
+    <input type="file" id="batchFileInput" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a" multiple class="hidden">
+
+    <!-- MAIN DP-2000 HARDWARE UNIT -->
+    <main id="hardwareUnit" class="hardware-chassis w-full max-w-6xl rounded-2xl p-2.5 sm:p-5 flex flex-col gap-3 transition-all duration-200">
+        
+        <!-- TOP UTILITY BAR (Orientation, Fullscreen, Batch Load, Audio Status) -->
+        <header class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
+            <div class="flex items-center gap-2 flex-wrap">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-black/40 text-cyan-400 font-semibold border border-white/10">
+                    <span id="audioEngineDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span class="mono-font tracking-wider">DP-2000 POLY DSP</span>
+                </span>
+                <span id="polyVoiceCounter" class="inline-flex items-center gap-1 px-2 py-1 rounded bg-cyan-950/60 text-cyan-300 border border-cyan-500/30 mono-font text-[11px] font-bold">
+                    VOICES: 0
+                </span>
+                <!-- MIDI Status Badge -->
+                <span id="midiBadge" class="midi-badge inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-black/40 text-slate-400 font-semibold border border-white/10 mono-font text-[11px]" title="MIDI Status">
+                    <i id="midiIcon" class="fa-solid fa-plug"></i>
+                    <span id="midiStatus">MIDI: OFF</span>
+                </span>
+                <!-- Audio Output Selector -->
+                <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-black/40 border border-white/10 mono-font text-[11px]">
+                    <i class="fa-solid fa-volume-high text-cyan-400"></i>
+                    <select id="audioOutputSelect" title="Select audio output device (choose NUX to hear sound through it)" class="bg-transparent text-cyan-300 text-[10px] outline-none cursor-pointer max-w-[120px] truncate">
+                        <option value="">🔊 Default Out</option>
+                    </select>
+                </span>
+                <!-- Latency Info -->
+                <span id="latencyBadge" class="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded bg-black/30 text-slate-400 mono-font text-[11px]" title="Estimated audio output latency">
+                    <i class="fa-solid fa-stopwatch"></i> <span id="latencyVal">-- ms</span>
+                </span>
+                <span id="orientationBadge" class="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded bg-black/30 text-slate-300 mono-font text-[11px]">
+                    <i class="fa-solid fa-arrows-left-right"></i> 4x2 HORIZONTAL
+                </span>
+            </div>
+
+            <div class="flex items-center flex-wrap gap-1.5 sm:gap-2">
+                <!-- Batch Import WAVs button -->
+                <button id="btnBatchImport" class="hw-btn px-2.5 py-1.5 rounded text-[11px] flex items-center gap-1.5" title="Load up to 8 audio files into pads 1-8 of the current patch">
+                    <i class="fa-solid fa-folder-plus"></i>
+                    <span>FILL PATCH</span>
+                </button>
+
+                <!-- MIDI Learn Button -->
+                <button id="btnMidiLearn" class="hw-btn px-2.5 py-1.5 rounded text-[11px] flex items-center gap-1.5" title="MIDI Learn: Hit a pad on screen, then hit your hardware pad to map it">
+                    <i class="fa-solid fa-music"></i>
+                    <span id="midiLearnLabel">MIDI LEARN</span>
+                </button>
+
+                <!-- Orientation Switcher (4x2 Horizontal vs 2x4 Vertical) -->
+                <button id="btnToggleOrientation" class="hw-btn px-2.5 py-1.5 rounded text-[11px] flex items-center gap-1.5" title="Switch between 4x2 Horizontal and 2x4 Vertical Pad Layout">
+                    <i class="fa-solid fa-rotate"></i>
+                    <span id="orientationBtnLabel">LAYOUT: 4x2</span>
+                </button>
+
+                <!-- Collapse/Show Lower Panel for Maximum Pad Area -->
+                <button id="btnTogglePanel" class="hw-btn px-2.5 py-1.5 rounded text-[11px] flex items-center gap-1.5" title="Minimize/Expand Control Panel for larger pads">
+                    <i class="fa-solid fa-compress"></i>
+                    <span id="panelToggleLabel">MAX PADS</span>
+                </button>
+
+                <!-- Fullscreen Toggle -->
+                <button id="btnFullscreen" class="hw-btn px-2.5 py-1.5 rounded text-[11px] flex items-center gap-1.5" title="Toggle Fullscreen Mode (Auto-activated in Horizontal Mode)">
+                    <i class="fa-solid fa-expand"></i>
+                    <span id="fullscreenLabel">FULLSCREEN</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- PATCH BAR: switch between saved patches -->
+        <section id="patchBar" class="flex items-stretch gap-2">
+            <button id="btnPatchPrev" class="hw-btn w-12 rounded-lg text-base flex items-center justify-center" title="Previous patch (Left arrow or [ )">
+                <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <button id="btnOpenLibrary" class="lcd-screen flex-1 min-w-0 rounded-lg px-3 py-2 flex items-center gap-3 text-left text-cyan-300" title="Open patch library">
+                <span id="patchBarIndex" class="mono-font text-[11px] font-extrabold bg-cyan-400 text-slate-950 px-1.5 py-0.5 rounded shrink-0">--/--</span>
+                <span id="patchBarName" class="mono-font text-sm sm:text-base font-bold text-white truncate flex-1">LOADING...</span>
+                <span id="saveBadge" class="mono-font text-[10px] text-emerald-400 shrink-0">SAVED</span>
+                <i class="fa-solid fa-list text-cyan-300 shrink-0"></i>
+            </button>
+            <button id="btnPatchNext" class="hw-btn w-12 rounded-lg text-base flex items-center justify-center" title="Next patch (Right arrow or ] )">
+                <i class="fa-solid fa-chevron-right"></i>
+            </button>
+        </section>
+
+        <!-- 8 RUBBER PADS SECTION (4x2 or 2x4 Responsive Grid) -->
+        <section id="padGridContainer" class="pad-bay pad-grid-container rounded-xl p-2 sm:p-3.5 grid grid-landscape gap-2.5 sm:gap-3.5 min-h-[300px] sm:min-h-[390px] md:min-h-[430px] transition-all">
+            <!-- Pads 1 to 8 dynamically rendered via JS -->
+        </section>
+
+        <!-- LOWER CONTROL PANEL (Styled after the NUX DP-2000 front panel) -->
+        <section id="controlPanelSection" class="bg-gradient-to-b from-[#5d6368] to-[#454a4f] rounded-xl p-3 sm:p-4 border border-black/40 shadow-inner flex flex-col gap-3">
+            
+            <!-- Hardware Top Row Controls + LCD Display + Master Knobs + Brand Logo -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-center">
+                
+                <!-- LEFT: Hardware Function Buttons (Edit, Trigger, Sample Upload, Stop/Mute) -->
+                <div class="lg:col-span-3 flex flex-col justify-between gap-2.5">
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btnEditMode" class="hw-btn py-2 px-3 rounded text-xs flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-sliders"></i>
+                            <span>PAD EDIT</span>
+                        </button>
+                        <button id="btnPanicMute" class="hw-btn py-2 px-3 rounded text-xs flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-volume-xmark"></i>
+                            <span>MUTE ALL</span>
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btnImportCurrent" class="hw-btn py-2 px-3 rounded text-xs flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-file-audio"></i>
+                            <span>IMPORT WAV</span>
+                        </button>
+                        <button id="btnDemoBeat" class="hw-btn py-2 px-3 rounded text-xs flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-play" id="demoBeatIcon"></i>
+                            <span id="demoBeatText">DEMO GROOVE</span>
+                        </button>
+                    </div>
+
+                    <!-- Value / Select Pad Quick Stepper -->
+                    <div class="flex items-center justify-between bg-black/25 rounded-lg px-2.5 py-1.5 border border-white/10">
+                        <span class="text-[10px] font-bold tracking-wider text-slate-300 uppercase">SELECT PAD</span>
+                        <div class="flex items-center gap-1.5">
+                            <button id="btnPrevPad" class="hw-btn w-7 h-6 rounded text-xs flex items-center justify-center"><i class="fa-solid fa-chevron-left"></i></button>
+                            <span id="selectedPadBadge" class="mono-font text-xs font-bold text-cyan-400 px-2">PAD 1</span>
+                            <button id="btnNextPad" class="hw-btn w-7 h-6 rounded text-xs flex items-center justify-center"><i class="fa-solid fa-chevron-right"></i></button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CENTER: Interactive LCD Display Screen -->
+                <div class="lg:col-span-5">
+                    <div class="lcd-screen rounded-lg p-3 h-36 flex flex-col justify-between text-cyan-300 mono-font">
+                        <!-- LCD Top Status Row -->
+                        <div class="flex items-center justify-between text-[11px] border-b border-cyan-500/20 pb-1">
+                            <div class="flex items-center gap-2">
+                                <span id="lcdPadNum" class="bg-cyan-400 text-slate-950 font-extrabold px-1.5 py-0.5 rounded text-[10px]">PAD 01</span>
+                                <span id="lcdPatchName" class="font-bold text-white truncate max-w-[140px] sm:max-w-[190px]">808 SUB KICK</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span id="lcdSourceType" class="text-[10px] px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-500/30">SYNTH</span>
+                                <span id="lcdModeStatus" class="text-[10px] text-amber-400 font-semibold">PERFORM</span>
+                            </div>
+                        </div>
+
+                        <!-- LCD Center Waveform Canvas -->
+                        <div class="relative flex-1 my-1 flex items-center justify-center bg-black/40 rounded border border-cyan-500/15 overflow-hidden">
+                            <canvas id="waveformCanvas" class="w-full h-14 block"></canvas>
+                            <div id="lcdOverlayMsg" class="pointer-events-none absolute inset-0 flex items-center justify-center text-[10px] text-cyan-200/80 font-semibold hidden bg-black/70"></div>
+                        </div>
+
+                        <!-- LCD Bottom Telemetry Row -->
+                        <div class="grid grid-cols-4 gap-1 text-[10px] text-cyan-300/90 pt-0.5">
+                            <div>VOL: <span id="lcdVol" class="text-white font-bold">100%</span></div>
+                            <div>PTCH: <span id="lcdPitch" class="text-white font-bold">1.00x</span></div>
+                            <div>REV: <span id="lcdRev" class="text-white font-bold">15%</span></div>
+                            <div>DLY: <span id="lcdDly" class="text-white font-bold">0%</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- RIGHT: Hardware Rotary Quick-Knobs & NUX DP-2000 Branding -->
+                <div class="lg:col-span-4 flex flex-col justify-between h-full gap-2">
+                    <!-- 4 Quick Rotary Encoders (Drag up/down or scroll) -->
+                    <div class="grid grid-cols-4 gap-1.5 bg-black/20 p-2 rounded-lg border border-white/10">
+                        <!-- Master Vol Knob -->
+                        <div class="flex flex-col items-center">
+                            <span class="text-[9px] font-bold text-slate-200 tracking-wider mb-1">MASTER</span>
+                            <div class="rotary-knob-outer" data-knob="master" title="Drag up/down to adjust Master Volume">
+                                <div id="knobMasterInd" class="rotary-knob-indicator"></div>
+                            </div>
+                            <span id="knobMasterVal" class="mono-font text-[10px] text-cyan-300 mt-1">90%</span>
+                        </div>
+
+                        <!-- Selected Pad Reverb Knob -->
+                        <div class="flex flex-col items-center">
+                            <span class="text-[9px] font-bold text-slate-200 tracking-wider mb-1">FX1 REV</span>
+                            <div class="rotary-knob-outer" data-knob="reverb" title="Drag up/down to adjust Current Pad Reverb">
+                                <div id="knobRevInd" class="rotary-knob-indicator"></div>
+                            </div>
+                            <span id="knobRevVal" class="mono-font text-[10px] text-cyan-300 mt-1">15%</span>
+                        </div>
+
+                        <!-- Selected Pad Delay Knob -->
+                        <div class="flex flex-col items-center">
+                            <span class="text-[9px] font-bold text-slate-200 tracking-wider mb-1">FX2 DLY</span>
+                            <div class="rotary-knob-outer" data-knob="delay" title="Drag up/down to adjust Current Pad Delay">
+                                <div id="knobDlyInd" class="rotary-knob-indicator"></div>
+                            </div>
+                            <span id="knobDlyVal" class="mono-font text-[10px] text-cyan-300 mt-1">0%</span>
+                        </div>
+
+                        <!-- Selected Pad Pitch Knob -->
+                        <div class="flex flex-col items-center">
+                            <span class="text-[9px] font-bold text-slate-200 tracking-wider mb-1">PITCH</span>
+                            <div class="rotary-knob-outer" data-knob="pitch" title="Drag up/down to adjust Current Pad Pitch">
+                                <div id="knobPitchInd" class="rotary-knob-indicator"></div>
+                            </div>
+                            <span id="knobPitchVal" class="mono-font text-[10px] text-cyan-300 mt-1">1.0x</span>
+                        </div>
+                    </div>
+
+                    <!-- Hardware Branding Silkscreen -->
+                    <div class="flex items-center justify-between px-2 pt-0.5">
+                        <div class="text-[10px] text-slate-300/80 leading-tight font-semibold tracking-wider uppercase">
+                            PROFESSIONAL DIGITAL<br>PERCUSSION SAMPLE PAD
+                        </div>
+                        <div class="text-right">
+                            <div class="text-xl font-black tracking-widest text-white leading-none">NUX<span class="text-cyan-400 text-xs align-top ml-0.5">PRO</span></div>
+                            <div class="text-xs font-bold tracking-widest text-cyan-300">DP-2000</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- EXPANDABLE PER-PAD PATCH EDIT & DSP FX WORKSTATION DRAWER -->
+            <div id="patchEditDrawer" class="hidden bg-[#181b1f] rounded-xl p-3.5 border border-cyan-500/40 shadow-xl transition-all">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-700/80">
+                    <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 text-xs font-bold mono-font" id="drawerPadTitle">
+                            EDITING PAD 1
+                        </span>
+                        <span class="text-xs text-slate-400">Pad sample, reverb, delay &amp; filter settings</span>
+                    </div>
+
+                    <!-- Patch Action Buttons: Trigger Preview, Replace WAV, Remove/Clear, Reset Synth -->
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button id="btnPreviewPad" class="px-2.5 py-1 rounded bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold flex items-center gap-1">
+                            <i class="fa-solid fa-volume-high"></i> Preview Pad
+                        </button>
+                        <button id="btnReplaceWav" class="px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1">
+                            <i class="fa-solid fa-upload"></i> Replace WAV
+                        </button>
+                        <button id="btnRemovePatch" class="px-2.5 py-1 rounded bg-rose-600/90 hover:bg-rose-500 text-white text-xs font-semibold flex items-center gap-1" title="Clear sample and silence this pad">
+                            <i class="fa-solid fa-trash-can"></i> Clear Pad
+                        </button>
+                        <button id="btnRestoreDefault" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold flex items-center gap-1" title="Restore factory synth drum sound for this pad">
+                            <i class="fa-solid fa-rotate-left"></i> Restore Default
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Patch Metadata & DSP Controls Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    
+                    <!-- Column 1: Patch Name, Voice Mode & Basic Gain/Pitch -->
+                    <div class="bg-black/30 rounded-lg p-3 border border-white/5 flex flex-col gap-3">
+                        <div class="text-xs font-bold text-cyan-400 uppercase tracking-wider flex items-center justify-between">
+                            <span><i class="fa-solid fa-tag mr-1"></i> Pad & Voice</span>
+                            <span id="patchFileBadge" class="text-[10px] text-slate-400 mono-font truncate max-w-[140px]">Factory Synth</span>
+                        </div>
+
+                        <div class="flex flex-col gap-1">
+                            <label class="text-[11px] text-slate-300 font-medium">Pad Label (shown on pad)</label>
+                            <input type="text" id="inputPatchName" maxlength="18" class="bg-slate-900 border border-slate-700 focus:border-cyan-400 rounded px-2.5 py-1 text-xs text-white mono-font outline-none" placeholder="Enter patch name...">
+                        </div>
+
+                        <!-- Volume & Pitch Sliders -->
+                        <div class="flex flex-col gap-1">
+                            <div class="flex justify-between text-[11px]">
+                                <span class="text-slate-300">Pad Level (Gain)</span>
+                                <span id="valPadGain" class="mono-font text-cyan-300">100%</span>
+                            </div>
+                            <input type="range" id="sliderPadGain" min="0" max="150" value="100" class="dsp-slider">
+                        </div>
+
+                        <div class="flex flex-col gap-1">
+                            <div class="flex justify-between text-[11px]">
+                                <span class="text-slate-300">Pitch / Speed</span>
+                                <span id="valPadPitch" class="mono-font text-cyan-300">1.00x</span>
+                            </div>
+                            <input type="range" id="sliderPadPitch" min="50" max="200" value="100" class="dsp-slider">
+                        </div>
+
+                        <!-- Polyphony / Choke Mode -->
+                        <div class="flex items-center justify-between pt-1">
+                            <span class="text-[11px] text-slate-300">Trigger Mode</span>
+                            <div class="flex rounded overflow-hidden border border-slate-700 text-[11px]">
+                                <button id="btnPolyMode" class="px-2.5 py-1 bg-cyan-600 text-white font-semibold" title="Voices overlap freely and never cut each other off">Poly (Overlap)</button>
+                                <button id="btnMonoMode" class="px-2.5 py-1 bg-slate-800 text-slate-300 font-semibold" title="Retriggering this specific pad smoothly fades its own previous voice">Cut Self</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Column 2: Per-Pad Reverb & Filter -->
+                    <div class="bg-black/30 rounded-lg p-3 border border-white/5 flex flex-col gap-3">
+                        <div class="text-xs font-bold text-cyan-400 uppercase tracking-wider flex items-center justify-between">
+                            <span><i class="fa-solid fa-water mr-1"></i> Reverb & Tone Filter</span>
+                            <button id="btnResetReverb" class="text-[10px] text-slate-400 hover:text-white underline">Reset</button>
+                        </div>
+
+                        <!-- Reverb Wet Mix -->
+                        <div class="flex flex-col gap-1">
+                            <div class="flex justify-between text-[11px]">
+                                <span class="text-slate-300">Reverb Mix (Dry/Wet)</span>
+                                <span id="valReverbMix" class="mono-font text-cyan-300">15%</span>
+                            </div>
+                            <input type="range" id="sliderReverbMix" min="0" max="100" value="15" class="dsp-slider">
+                        </div>
+
+                        <!-- Reverb Room Decay -->
+                        <div class="flex flex-col gap-1">
+                            <div class="flex justify-between text-[11px]">
+                                <span class="text-slate-300">Reverb Decay Time</span>
+                                <span id="valReverbDecay" class="mono-font text-cyan-300">1.8s</span>
+                            </div>
+                            <input type="range" id="sliderReverbDecay" min="3" max="45" value="18" class="dsp-slider">
+                        </div>
+
+                        <!-- Filter Type & Cutoff -->
+                        <div class="flex flex-col gap-1">
+                            <div class="flex justify-between text-[11px]">
+                                <span class="text-slate-300">Low-Pass Filter Cutoff</span>
+                                <span id="valFilterFreq" class="mono-font text-cyan-300">20000 Hz</span>
+                            </div>
+                            <input type="range" id="sliderFilterFreq" min="200" max="20000" step="100" value="20000" class="dsp-slider">
+                        </div>
+
+                        <!-- Panning -->
+                        <div class="flex flex-col gap-1">
+                            <div class="flex justify-between text-[11px]">
+                                <span class="text-slate-300">Stereo Pan</span>
+                                <span id="valPadPan" class="mono-font text-cyan-300">CENTER</span>
+                            </div>
+                            <input type="range" id="sliderPadPan" min="-100" max="100" value="0" class="dsp-slider">
+                        </div>
+                    </div>
+
+                    <!-- Column 3: Per-Pad Stereo Echo / Delay -->
+                    <div class="bg-black/30 rounded-lg p-3 border border-white/5 flex flex-col gap-3">
+                        <div class="text-xs font-bold text-cyan-400 uppercase tracking-wider flex items-center justify-between">
+                            <span><i class="fa-solid fa-wave-square mr-1"></i> Delay / Echo FX</span>
+                            <button id="btnResetDelay" class="text-[10px] text-slate-400 hover:text-white underline">Reset</button>
+                        </div>
+
+                        <!-- Delay Mix -->
+                        <div class="flex flex-col gap-1">
+                            <div class="flex justify-between text-[11px]">
+                                <span class="text-slate-300">Delay Wet Mix</span>
+                                <span id="valDelayMix" class="mono-font text-cyan-300">0%</span>
+                            </div>
+                            <input type="range" id="sliderDelayMix" min="0" max="100" value="0" class="dsp-slider">
+                        </div>
+
+                        <!-- Delay Time (ms) -->
+                        <div class="flex flex-col gap-1">
+                            <div class="flex justify-between text-[11px]">
+                                <span class="text-slate-300">Delay Time (ms)</span>
+                                <span id="valDelayTime" class="mono-font text-cyan-300">280 ms</span>
+                            </div>
+                            <input type="range" id="sliderDelayTime" min="40" max="900" step="10" value="280" class="dsp-slider">
+                        </div>
+
+                        <!-- Delay Feedback -->
+                        <div class="flex flex-col gap-1">
+                            <div class="flex justify-between text-[11px]">
+                                <span class="text-slate-300">Delay Feedback (Repeats)</span>
+                                <span id="valDelayFeedback" class="mono-font text-cyan-300">35%</span>
+                            </div>
+                            <input type="range" id="sliderDelayFeedback" min="0" max="85" value="35" class="dsp-slider">
+                        </div>
+
+                        <!-- Tip Box -->
+                        <div class="mt-auto bg-cyan-950/40 border border-cyan-500/20 rounded p-2 text-[11px] text-slate-300 leading-snug">
+                            <i class="fa-solid fa-circle-info text-cyan-400 mr-1"></i>
+                            <strong>Tip:</strong> Drag & drop any <code class="text-cyan-300">.wav</code> or <code class="text-cyan-300">.mp3</code> directly onto a pad, or tap the <i class="fa-solid fa-pen-to-square text-cyan-300"></i> icon on any pad corner.
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- MIDI NOTE MAPPING PANEL -->
+                <div id="midiMappingPanel" class="mt-3 bg-black/30 rounded-lg p-3 border border-amber-500/30">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
+                            <i class="fa-solid fa-music"></i> MIDI Note Mapping
+                            <span id="midiDeviceName" class="text-[10px] text-slate-400 font-normal normal-case mono-font">No device connected</span>
+                        </span>
+                        <div class="flex items-center gap-2">
+                            <button id="btnResetMidiMap" class="text-[10px] text-slate-400 hover:text-amber-300 underline">Reset to Default</button>
+                            <span class="text-[10px] text-slate-500 mono-font">Ch:
+                                <select id="midiChannelSelect" class="bg-slate-900 border border-slate-700 text-cyan-300 text-[10px] rounded px-1 py-0.5 mono-font outline-none focus:border-amber-400">
+                                    <option value="0" selected>All (auto-detect)</option>
+                                    <option value="10">10 (Drums)</option>
+                                    <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+                                    <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+                                    <option value="7">7</option><option value="8">8</option><option value="9">9</option>
+                                    <option value="11">11</option><option value="12">12</option><option value="13">13</option>
+                                    <option value="14">14</option><option value="15">15</option><option value="16">16</option>
+                                </select>
+                            </span>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-4 md:grid-cols-8 gap-2" id="midiNoteGrid">
+                        <!-- Filled by JS -->
+                    </div>
+
+                    <!-- Patch switching from hardware -->
+                    <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px]">
+                        <span class="text-amber-300 font-bold uppercase tracking-wider text-[10px]">Patch switching</span>
+                        <button id="btnLearnPrevPatch" class="hw-btn px-2 py-1 rounded text-[10px]">LEARN PREV</button>
+                        <span id="navPrevNote" class="mono-font text-slate-300 text-[10px]">&mdash;</span>
+                        <button id="btnLearnNextPatch" class="hw-btn px-2 py-1 rounded text-[10px]">LEARN NEXT</button>
+                        <span id="navNextNote" class="mono-font text-slate-300 text-[10px]">&mdash;</span>
+                        <button id="btnClearNav" class="text-[10px] text-slate-400 hover:text-white underline">Clear</button>
+                        <span class="text-slate-500 text-[10px]">Program Change 0, 1, 2&hellip; on your pad also loads patch 1, 2, 3&hellip;</span>
+                    </div>
+
+                    <!-- LIVE MIDI MONITOR -->
+                    <div class="mt-3">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                                <i class="fa-solid fa-terminal text-amber-400"></i> Live MIDI Monitor
+                            </span>
+                            <button id="btnClearMidiLog" class="text-[10px] text-slate-500 hover:text-white underline">Clear</button>
+                        </div>
+                        <div id="midiMonitorLog" class="bg-black/60 border border-white/10 rounded p-2 h-20 overflow-y-auto mono-font text-[10px] text-slate-300 leading-relaxed">
+                            <span class="text-slate-600">— Waiting for MIDI input. Hit any pad on your NUX hardware... —</span>
+                        </div>
+                    </div>
+
+                    <div class="mt-2 text-[10px] text-slate-400 leading-snug">
+                        <i class="fa-solid fa-lightbulb text-amber-400 mr-1"></i>
+                        <strong class="text-amber-300">MIDI Learn:</strong> Click <strong>MIDI LEARN</strong> in the toolbar, then strike each hardware pad in order to auto-map.
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Hidden inputs for the patch library -->
+    <input type="file" id="folderInput" webkitdirectory directory multiple class="hidden">
+    <input type="file" id="zipInput" accept=".zip,application/zip" multiple class="hidden">
+    <input type="file" id="filesPatchInput" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a" multiple class="hidden">
+
+    <!-- PATCH LIBRARY PANEL -->
+    <div id="libraryOverlay" class="hidden fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center sm:p-4">
+        <div class="bg-[#181b1f] border border-cyan-500/40 rounded-t-2xl sm:rounded-2xl w-full max-w-2xl max-h-[92dvh] flex flex-col shadow-2xl">
+            <div class="flex items-center justify-between px-4 py-3 border-b border-slate-700/80">
+                <div class="min-w-0">
+                    <div class="text-sm font-bold text-cyan-300 mono-font">PATCH LIBRARY</div>
+                    <div id="libCount" class="text-[11px] text-slate-400 mono-font"></div>
+                </div>
+                <button id="btnLibClose" class="hw-btn w-9 h-9 rounded-lg flex items-center justify-center" title="Close"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <div class="p-3 flex flex-wrap gap-2 border-b border-slate-800">
+                <button id="btnLibNew" class="hw-btn px-2.5 py-1.5 rounded text-[11px] flex items-center gap-1.5"><i class="fa-solid fa-plus"></i> NEW PATCH</button>
+                <button id="btnLibFolder" class="hw-btn px-2.5 py-1.5 rounded text-[11px] flex items-center gap-1.5" title="Pick a folder. Each sub-folder becomes a patch (e.g. Tabla/ becomes 'Tabla')"><i class="fa-solid fa-folder-open"></i> IMPORT FOLDER</button>
+                <button id="btnLibZip" class="hw-btn px-2.5 py-1.5 rounded text-[11px] flex items-center gap-1.5" title="Import one or more .zip files (works on phones)"><i class="fa-solid fa-file-zipper"></i> IMPORT ZIP</button>
+                <button id="btnLibFiles" class="hw-btn px-2.5 py-1.5 rounded text-[11px] flex items-center gap-1.5" title="Pick audio files and make them one patch"><i class="fa-solid fa-file-audio"></i> FILES &rarr; PATCH</button>
+                <button id="btnLibExportAll" class="hw-btn px-2.5 py-1.5 rounded text-[11px] flex items-center gap-1.5" title="Download a backup zip of every patch"><i class="fa-solid fa-download"></i> EXPORT ALL</button>
+            </div>
+
+            <div class="px-3 pt-2">
+                <input id="libSearch" type="search" placeholder="Search patches..." class="w-full bg-slate-900 border border-slate-700 focus:border-cyan-400 rounded px-2.5 py-1.5 text-sm text-white outline-none">
+            </div>
+            <div id="libStatus" class="px-3 py-1 text-[11px] text-amber-300 mono-font min-h-[20px]"></div>
+            <div id="libList" class="overflow-y-auto px-3 pb-3 flex flex-col gap-1.5"></div>
+            <div id="libStorage" class="px-3 py-2 border-t border-slate-800 text-[10px] text-slate-500 mono-font"></div>
+        </div>
+    </div>
+
+    <!-- APPLICATION JAVASCRIPT -->
+    <script>
+        /********************************************************************
+         * 0. WEB MIDI API — NUX PAD INTEGRATION
+         ********************************************************************/
+        // Default MIDI note map: NUX DP-2000 pads 1–8 send notes 36–43 on Ch10 (GM standard)
+        // Users can remap these via MIDI Learn
+        // NUX custom note map (read from device MIDI NOTE screen)
+        // PAD 1=46, PAD 2=57, PAD 3=48, PAD 4=47, PAD 5=33, PAD 6=37, PAD 7=?, PAD 8=?
+        let midiNoteMap = { 46: 0, 57: 1, 48: 2, 47: 3, 33: 4, 37: 5, 42: 6, 43: 7 };
+        const DEFAULT_MIDI_NOTE_MAP = { 46: 0, 57: 1, 48: 2, 47: 3, 33: 4, 37: 5, 42: 6, 43: 7 };
+        const MIDI_NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+        let midiAccess = null;
+        let midiInputs = [];
+        let midiLearnMode = false;
+        let midiLearnPadIndex = null; // which pad is waiting to be mapped
+        let midiChannelFilter = 0; // 0 = all channels (auto-detect NUX channel)
+        let midiHitBannerTimer = null;
+
+        function midiNoteName(note) {
+            return MIDI_NOTE_NAMES[note % 12] + Math.floor(note / 12 - 1);
+        }
+
+        function updateMidiBadge(state, text) {
+            const badge = document.getElementById('midiBadge');
+            const icon = document.getElementById('midiIcon');
+            const statusEl = document.getElementById('midiStatus');
+            if (!badge) return;
+
+            badge.classList.remove('midi-active', 'midi-error', 'midi-hit');
+
+            if (state === 'active') {
+                badge.classList.add('midi-active');
+                icon.className = 'fa-solid fa-plug-circle-check';
+            } else if (state === 'hit') {
+                badge.classList.add('midi-hit');
+                icon.className = 'fa-solid fa-drum';
+                // Revert to 'active' after 300ms
+                if (midiHitBannerTimer) clearTimeout(midiHitBannerTimer);
+                midiHitBannerTimer = setTimeout(() => updateMidiBadge('active', statusEl._lastText), 300);
+            } else if (state === 'error') {
+                badge.classList.add('midi-error');
+                icon.className = 'fa-solid fa-plug-circle-xmark';
+            } else {
+                icon.className = 'fa-solid fa-plug';
+            }
+
+            if (text !== undefined) {
+                statusEl.textContent = text;
+                statusEl._lastText = text;
+            }
+        }
+
+        function renderMidiNoteGrid() {
+            const grid = document.getElementById('midiNoteGrid');
+            if (!grid) return;
+            grid.innerHTML = '';
+            for (let padIdx = 0; padIdx < 8; padIdx++) {
+                // Find which note is mapped to this pad
+                const note = Object.keys(midiNoteMap).find(n => midiNoteMap[n] === padIdx);
+                const noteNum = note !== undefined ? parseInt(note) : null;
+
+                const cell = document.createElement('div');
+                cell.className = 'flex flex-col items-center gap-1 bg-black/20 rounded p-1.5 border border-white/10';
+                cell.innerHTML = `
+                    <span class="mono-font text-[10px] text-slate-400 font-bold">PAD ${padIdx + 1}</span>
+                    <span class="mono-font text-xs font-bold ${noteNum !== null ? 'text-amber-300' : 'text-slate-600'}">${noteNum !== null ? midiNoteName(noteNum) : '—'}</span>
+                    <span class="mono-font text-[10px] text-slate-500">${noteNum !== null ? '#'+noteNum : 'none'}</span>
+                `;
+                grid.appendChild(cell);
+            }
+        }
+
+        function logMidiMessage(type, channel, note, velocity, mapped) {
+            const log = document.getElementById('midiMonitorLog');
+            if (!log) return;
+            const noteNames = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+            const noteName = noteNames[note % 12] + (Math.floor(note / 12) - 1);
+            const typeStr = type === 0x90 ? (velocity > 0 ? 'NOTE ON ' : 'NOTE OFF') :
+                            type === 0x80 ? 'NOTE OFF' :
+                            type === 0xB0 ? 'CC      ' :
+                            type === 0xA0 ? 'AFT TCHR' : `0x${type.toString(16).toUpperCase()}  `;
+            const mapStr = mapped !== undefined ? ` → PAD ${mapped + 1}` : (type === 0x90 && velocity > 0 ? ' ⚠ UNMAPPED' : '');
+            const color = mapped !== undefined ? 'color:#00f064' :
+                          (type === 0x90 && velocity > 0 ? 'color:#ff2a4b' : 'color:#94a3b8');
+
+            const line = document.createElement('div');
+            line.style.cssText = color;
+            line.textContent = `[Ch${String(channel).padStart(2,'0')}] ${typeStr}  Note:${String(note).padStart(3,' ')} (${noteName.padEnd(3,' ')})  Vel:${String(velocity).padStart(3,' ')}${mapStr}`;
+
+            // Keep only last 30 lines
+            if (log.children.length > 30) log.removeChild(log.firstChild);
+            log.appendChild(line);
+            log.scrollTop = log.scrollHeight;
+        }
+
+        function onMidiMessage(event) {
+            const data = event.data;
+            if (!data || data.length < 2) return;
+            const status   = data[0];
+            const note     = data[1] ?? 0;
+            const velocity = data[2] ?? 0;
+            const type    = status & 0xF0;
+            const channel = (status & 0x0F) + 1; // 1-indexed
+
+            // Log is deferred so DOM work never sits in front of the audio trigger
+            if (type >= 0x80 && type <= 0xE0) {
+                const mapped = (type === 0x90 && velocity > 0) ? midiNoteMap[note] : undefined;
+                requestAnimationFrame(() => logMidiMessage(type, channel, note, velocity, mapped));
+            }
+
+            // Filter by channel (0 = all)
+            if (midiChannelFilter !== 0 && channel !== midiChannelFilter) return;
+
+            // Program Change selects a patch by number (0 = first patch)
+            if (type === 0xC0) { loadPatchByIndex(note); return; }
+
+            // NoteOn with velocity > 0
+            if (type === 0x90 && velocity > 0) {
+                if (navLearn) { assignNavNote(navLearn, note); return; }
+                if (note === navNotes.next) { stepPatch(1); return; }
+                if (note === navNotes.prev) { stepPatch(-1); return; }
+                if (midiLearnMode && midiLearnPadIndex !== null) {
+                    Object.keys(midiNoteMap).forEach(k => {
+                        if (parseInt(k) === note) delete midiNoteMap[k];
+                    });
+                    Object.keys(midiNoteMap).forEach(k => {
+                        if (midiNoteMap[k] === midiLearnPadIndex) delete midiNoteMap[k];
+                    });
+                    midiNoteMap[note] = midiLearnPadIndex;
+                    if (navNotes.next === note) navNotes.next = null;
+                    if (navNotes.prev === note) navNotes.prev = null;
+                    saveMidiSettings(); updateNavLabels();
+
+                    showLcdBanner(`PAD ${midiLearnPadIndex + 1} → NOTE ${midiNoteName(note)} (#${note})`);
+                    renderMidiNoteGrid();
+
+                    midiLearnPadIndex = (midiLearnPadIndex + 1) % 8;
+                    document.getElementById('midiLearnLabel').textContent = `LEARN: PAD ${midiLearnPadIndex + 1}`;
+                    triggerPad(midiNoteMap[note] ?? 0, velocity / 127);
+                    return;
+                }
+
+                const padIdx = midiNoteMap[note];
+                if (padIdx !== undefined) {
+                    triggerPad(padIdx, velocity / 127);
+                    requestAnimationFrame(() => updateMidiBadge('hit'));
+                }
+            }
+        }
+
+        function connectMidiInputs() {
+            if (!midiAccess) return;
+            midiInputs = [];
+            const deviceNames = [];
+            midiAccess.inputs.forEach(input => {
+                input.onmidimessage = onMidiMessage;
+                midiInputs.push(input);
+                deviceNames.push(input.name);
+            });
+
+            const devEl = document.getElementById('midiDeviceName');
+            if (midiInputs.length > 0) {
+                updateMidiBadge('active', `MIDI: ${midiInputs.length} DEV`);
+                if (devEl) devEl.textContent = deviceNames.join(', ');
+            } else {
+                updateMidiBadge('', 'MIDI: NO DEV');
+                if (devEl) devEl.textContent = 'No MIDI device found — connect your NUX pad';
+            }
+        }
+
+        function initMidi() {
+            if (!navigator.requestMIDIAccess) {
+                updateMidiBadge('error', 'MIDI: N/A');
+                const devEl = document.getElementById('midiDeviceName');
+                if (devEl) devEl.textContent = 'Web MIDI not supported in this browser (use Chrome/Edge)';
+                return;
+            }
+
+            navigator.requestMIDIAccess({ sysex: false }).then(access => {
+                midiAccess = access;
+                connectMidiInputs();
+
+                // Auto-reconnect when devices plug/unplug
+                midiAccess.onstatechange = () => {
+                    connectMidiInputs();
+                    renderMidiNoteGrid();
+                };
+
+                renderMidiNoteGrid();
+            }).catch(err => {
+                updateMidiBadge('error', 'MIDI: DENIED');
+                const devEl = document.getElementById('midiDeviceName');
+                if (devEl) devEl.textContent = 'MIDI access denied — allow in browser settings';
+                console.warn('MIDI access denied:', err);
+            });
+        }
+
+        function toggleMidiLearnMode() {
+            midiLearnMode = !midiLearnMode;
+            const btn = document.getElementById('btnMidiLearn');
+            const label = document.getElementById('midiLearnLabel');
+            const unit = document.getElementById('hardwareUnit');
+
+            if (midiLearnMode) {
+                midiLearnPadIndex = selectedPadIndex;
+                btn.classList.add('active-glow-red');
+                label.textContent = `LEARN: PAD ${midiLearnPadIndex + 1}`;
+                unit.classList.add('midi-learn-active');
+                showLcdBanner('MIDI LEARN: HIT YOUR HARDWARE PAD');
+            } else {
+                btn.classList.remove('active-glow-red');
+                label.textContent = 'MIDI LEARN';
+                midiLearnPadIndex = null;
+                unit.classList.remove('midi-learn-active');
+                showLcdBanner('MIDI LEARN OFF');
+                renderMidiNoteGrid();
+            }
+        }
+
+        /********************************************************************
+         * 1. WEB AUDIO API ENGINE & PERSISTENT PER-PAD POLYPHONIC DSP BUSES
+         ********************************************************************/
+        let audioCtx = null;
+        let masterGainNode = null;
+        let masterCompressorNode = null;
+        let analyserNode = null;
+        let masterVolume = 0.90;
+        let activeTotalVoices = 0;
+
+        // Cache of generated impulse response buffers keyed by decay time
+        const reverbImpulseCache = new Map();
+        // Track active playing voices per pad (Set of { source, voiceGain })
+        const activePadVoices = new Map();
+        // Persistent DSP effect chains per pad (0..7) so Reverb/Delay tails NEVER cut off
+        const padBuses = new Map();
+
+        function updateVoiceCounterUI() {
+            const el = document.getElementById('polyVoiceCounter');
+            if (el) {
+                el.textContent = `VOICES: ${activeTotalVoices}`;
+                el.classList.toggle('text-amber-300', activeTotalVoices > 8);
+                el.classList.toggle('text-cyan-300', activeTotalVoices <= 8);
+            }
+        }
+
+        let audioOutputDeviceId = ''; // empty = system default
+
+        // Populate audio output devices list
+        async function populateAudioOutputs() {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+            try {
+                // Request mic permission briefly to unlock full device labels
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const outputs = devices.filter(d => d.kind === 'audiooutput');
+                const sel = document.getElementById('audioOutputSelect');
+                // Clear existing options (keep default)
+                sel.innerHTML = '<option value="">🔊 Default (Laptop)</option>';
+                outputs.forEach(dev => {
+                    const opt = document.createElement('option');
+                    opt.value = dev.deviceId;
+                    // Highlight NUX devices
+                    const isNux = dev.label.toLowerCase().includes('nux') || dev.label.toLowerCase().includes('dp-');
+                    opt.textContent = (isNux ? '🥁 ' : '🔈 ') + (dev.label || `Output ${dev.deviceId.slice(0,6)}`);
+                    if (isNux) opt.style.color = '#00f0ff';
+                    sel.appendChild(opt);
+                });
+            } catch(e) { console.warn('enumerateDevices failed', e); }
+        }
+
+        // Switch audio output destination using setSinkId
+        async function setAudioOutputDevice(deviceId) {
+            audioOutputDeviceId = deviceId;
+            if (!audioCtx) return;
+            if (typeof audioCtx.setSinkId === 'function') {
+                try {
+                    await audioCtx.setSinkId(deviceId || '');
+                    showLcdBanner(deviceId ? 'AUDIO → EXTERNAL OUTPUT' : 'AUDIO → DEFAULT OUTPUT');
+                } catch(e) {
+                    showLcdBanner('OUTPUT SWITCH FAILED — TRY DEFAULT');
+                    console.warn('setSinkId failed:', e);
+                }
+            } else {
+                showLcdBanner('OUTPUT ROUTING: UPDATE CHROME TO v110+');
+            }
+        }
+
+        function updateLatencyDisplay() {
+            if (!audioCtx) return;
+            const latMs = Math.round(((audioCtx.baseLatency || 0) + (audioCtx.outputLatency || 0)) * 1000);
+            const el = document.getElementById('latencyVal');
+            const badge = document.getElementById('latencyBadge');
+            if (el) el.textContent = latMs + ' ms';
+            if (badge) {
+                badge.classList.remove('hidden');
+                // Color code: green <30ms, amber 30-60ms, red >60ms
+                badge.style.color = latMs < 30 ? '#00f064' : latMs < 60 ? '#ffb800' : '#ff2a4b';
+            }
+        }
+
+        function initAudioEngine() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContextClass({ latencyHint: 'interactive' });
+
+                // Master Limiter/Compressor so simultaneous multi-pad hits never distort or clip
+                // Zero-latency soft limiter (DynamicsCompressor adds ~6ms lookahead delay)
+                masterCompressorNode = audioCtx.createWaveShaper();
+                const curve = new Float32Array(2048);
+                for (let i = 0; i < curve.length; i++) {
+                    const x = (i / (curve.length - 1)) * 2 - 1;
+                    curve[i] = Math.tanh(x * 1.1);
+                }
+                masterCompressorNode.curve = curve;
+
+                masterGainNode = audioCtx.createGain();
+                masterGainNode.gain.value = masterVolume;
+
+                masterGainNode.connect(masterCompressorNode);
+                masterCompressorNode.connect(audioCtx.destination);
+
+                // Initialize persistent buses and pre-build all 8 drum buffers
+                pads.forEach((pad, idx) => {
+                    if (!pad.audioBuffer && pad.sourceType === 'SYNTH') {
+                        pad.audioBuffer = createFactoryDrumBuffer(pad.synthType);
+                    }
+                    ensurePadBus(idx);
+                });
+                drawWaveform(pads[selectedPadIndex].audioBuffer);
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // Create or retrieve the permanent DSP bus for a specific pad
+        function ensurePadBus(padIndex) {
+            if (!audioCtx) return null;
+            if (padBuses.has(padIndex)) {
+                return padBuses.get(padIndex);
+            }
+
+            const pad = pads[padIndex];
+            const now = audioCtx.currentTime;
+
+            // Input node where all polyphonic voices of this pad connect
+            const inputNode = audioCtx.createGain();
+            inputNode.gain.setValueAtTime(1.0, now);
+
+            // Low-pass filter
+            const filterNode = audioCtx.createBiquadFilter();
+            filterNode.type = 'lowpass';
+            filterNode.frequency.setValueAtTime(pad.filterFreq, now);
+
+            // Stereo Panner
+            const pannerNode = audioCtx.createStereoPanner();
+            pannerNode.pan.setValueAtTime(pad.pan, now);
+
+            // Pad Level Gain
+            const padGainNode = audioCtx.createGain();
+            padGainNode.gain.setValueAtTime(pad.gain, now);
+
+            // Dry Send -> Master
+            const dryGainNode = audioCtx.createGain();
+            dryGainNode.gain.setValueAtTime(1.0, now);
+
+            // Persistent Per-Pad Convolver Reverb Send
+            const convolverNode = audioCtx.createConvolver();
+            convolverNode.buffer = getReverbImpulse(pad.reverbDecay);
+            const reverbWetGainNode = audioCtx.createGain();
+            reverbWetGainNode.gain.setValueAtTime(pad.reverbMix * 1.35, now);
+
+            // Persistent Per-Pad Stereo Delay / Echo Send
+            const delayNode = audioCtx.createDelay(2.0);
+            delayNode.delayTime.setValueAtTime(pad.delayTime, now);
+            const delayFilterNode = audioCtx.createBiquadFilter();
+            delayFilterNode.type = 'lowpass';
+            delayFilterNode.frequency.setValueAtTime(4200, now);
+            const delayFeedbackGainNode = audioCtx.createGain();
+            delayFeedbackGainNode.gain.setValueAtTime(pad.delayFeedback, now);
+            const delayWetGainNode = audioCtx.createGain();
+            delayWetGainNode.gain.setValueAtTime(pad.delayMix, now);
+
+            // Wire persistent chain: Input -> Filter -> Panner -> PadGain
+            inputNode.connect(filterNode);
+            filterNode.connect(pannerNode);
+            pannerNode.connect(padGainNode);
+
+            // Dry Path
+            padGainNode.connect(dryGainNode);
+            dryGainNode.connect(masterGainNode);
+
+            // Reverb Path (stays alive across hits so tails ring out naturally)
+            padGainNode.connect(convolverNode);
+            convolverNode.connect(reverbWetGainNode);
+            reverbWetGainNode.connect(masterGainNode);
+
+            // Delay Path (stays alive across hits so echoes never get cut off)
+            padGainNode.connect(delayNode);
+            delayNode.connect(delayFilterNode);
+            delayFilterNode.connect(delayFeedbackGainNode);
+            delayFeedbackGainNode.connect(delayNode);
+            delayNode.connect(delayWetGainNode);
+            delayWetGainNode.connect(masterGainNode);
+
+            const bus = {
+                inputNode,
+                filterNode,
+                pannerNode,
+                padGainNode,
+                convolverNode,
+                reverbWetGainNode,
+                delayNode,
+                delayFeedbackGainNode,
+                delayWetGainNode,
+                currentDecay: pad.reverbDecay
+            };
+
+            padBuses.set(padIndex, bus);
+            return bus;
+        }
+
+        // Update live DSP parameters on a pad's bus without interrupting playing voices
+        function syncPadBusParams(padIndex) {
+            if (!audioCtx || !padBuses.has(padIndex)) return;
+            const pad = pads[padIndex];
+            const bus = padBuses.get(padIndex);
+            const now = audioCtx.currentTime;
+
+            bus.filterNode.frequency.setTargetAtTime(pad.filterFreq, now, 0.015);
+            bus.pannerNode.pan.setTargetAtTime(pad.pan, now, 0.015);
+            bus.padGainNode.gain.setTargetAtTime(pad.gain, now, 0.015);
+            bus.reverbWetGainNode.gain.setTargetAtTime(pad.reverbMix * 1.35, now, 0.015);
+            bus.delayNode.delayTime.setTargetAtTime(pad.delayTime, now, 0.02);
+            bus.delayFeedbackGainNode.gain.setTargetAtTime(pad.delayFeedback, now, 0.015);
+            bus.delayWetGainNode.gain.setTargetAtTime(pad.delayMix, now, 0.015);
+
+            if (Math.abs(bus.currentDecay - pad.reverbDecay) > 0.05) {
+                bus.convolverNode.buffer = getReverbImpulse(pad.reverbDecay);
+                bus.currentDecay = pad.reverbDecay;
+            }
+        }
+
+        // Generate an algorithmic stereo Impulse Response buffer for realistic Reverb
+        function getReverbImpulse(decaySeconds) {
+            const key = Number(decaySeconds).toFixed(1);
+            if (reverbImpulseCache.has(key)) {
+                return reverbImpulseCache.get(key);
+            }
+            const sampleRate = audioCtx.sampleRate;
+            const length = Math.max(1, Math.floor(sampleRate * decaySeconds));
+            const impulse = audioCtx.createBuffer(2, length, sampleRate);
+            for (let channel = 0; channel < 2; channel++) {
+                const channelData = impulse.getChannelData(channel);
+                for (let i = 0; i < length; i++) {
+                    // Exponentially decaying white noise
+                    channelData[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 2.4);
+                }
+            }
+            reverbImpulseCache.set(key, impulse);
+            return impulse;
+        }
+
+        // Synthesize realistic default drum samples into AudioBuffers so all 8 pads have real waveforms & work with all DSP effects immediately
+        function createFactoryDrumBuffer(type) {
+            initAudioEngine();
+            const sr = audioCtx.sampleRate;
+            let duration = 0.65;
+            if (type === 'crash' || type === 'openhat') duration = 1.25;
+            if (type === 'closedhat') duration = 0.18;
+
+            const length = Math.floor(sr * duration);
+            const buffer = audioCtx.createBuffer(2, length, sr);
+            const L = buffer.getChannelData(0);
+            const R = buffer.getChannelData(1);
+
+            for (let i = 0; i < length; i++) {
+                const t = i / sr;
+                let sample = 0;
+
+                if (type === 'kick') {
+                    // Punchy 808/Acoustic hybrid kick
+                    const freq = 135 * Math.exp(-t * 28) + 46;
+                    const env = Math.exp(-t * 6.5);
+                    const click = (t < 0.012) ? Math.sin(2 * Math.PI * 1200 * t) * (1 - t / 0.012) * 0.45 : 0;
+                    sample = Math.sin(2 * Math.PI * freq * t) * env + click;
+                } else if (type === 'snare') {
+                    // Crisp snare with body + snare wires
+                    const bodyFreq = 185 * Math.exp(-t * 18) + 110;
+                    const body = Math.sin(2 * Math.PI * bodyFreq * t) * Math.exp(-t * 16) * 0.65;
+                    const noise = (Math.random() * 2 - 1) * Math.exp(-t * 11) * 0.75;
+                    sample = body + noise;
+                } else if (type === 'closedhat') {
+                    // Metallic high-frequency cluster
+                    const metallic = (Math.sin(2 * Math.PI * 3420 * t) + Math.sin(2 * Math.PI * 5180 * t) + Math.sin(2 * Math.PI * 7810 * t)) * 0.2;
+                    const noise = (Math.random() * 2 - 1) * 0.8;
+                    sample = (metallic + noise) * Math.exp(-t * 38);
+                } else if (type === 'openhat') {
+                    const metallic = (Math.sin(2 * Math.PI * 3420 * t) + Math.sin(2 * Math.PI * 5180 * t) + Math.sin(2 * Math.PI * 7810 * t)) * 0.25;
+                    const noise = (Math.random() * 2 - 1) * 0.75;
+                    sample = (metallic + noise) * Math.exp(-t * 4.5);
+                } else if (type === 'clap') {
+                    // Multi-burst studio handclap
+                    let env = 0;
+                    if (t < 0.012) env = Math.exp(-t * 140);
+                    else if (t < 0.025) env = Math.exp(-(t - 0.012) * 140);
+                    else if (t < 0.038) env = Math.exp(-(t - 0.025) * 140);
+                    else env = Math.exp(-(t - 0.038) * 14) * 0.75;
+                    sample = (Math.random() * 2 - 1) * env;
+                } else if (type === 'tom1') {
+                    // High Electronic/Acoustic Tom
+                    const freq = 190 * Math.exp(-t * 9) + 95;
+                    sample = Math.sin(2 * Math.PI * freq * t) * Math.exp(-t * 7);
+                } else if (type === 'tom2') {
+                    // Floor Tom
+                    const freq = 130 * Math.exp(-t * 8) + 64;
+                    sample = Math.sin(2 * Math.PI * freq * t) * Math.exp(-t * 6);
+                } else if (type === 'crash') {
+                    // Shimmering Cymbal Crash
+                    const shimmer = (
+                        Math.sin(2 * Math.PI * 2140 * t) +
+                        Math.sin(2 * Math.PI * 3690 * t) +
+                        Math.sin(2 * Math.PI * 5910 * t) +
+                        Math.sin(2 * Math.PI * 8430 * t)
+                    ) * 0.18;
+                    const noise = (Math.random() * 2 - 1) * 0.75;
+                    sample = (shimmer + noise) * Math.exp(-t * 2.8);
+                }
+
+                // Soft saturation clip
+                sample = Math.tanh(sample * 1.3);
+                L[i] = sample;
+                R[i] = sample * (0.97 + (Math.random() * 0.06));
+            }
+            return buffer;
+        }
+
+        /********************************************************************
+         * 2. 8-PAD PATCH STATE & FACTORY PRESETS
+         ********************************************************************/
+        const DEFAULT_PAD_SPECS = [
+            { id: 0, key: '1', name: '808 SUB KICK',   synthType: 'kick',      reverbMix: 5,  delayMix: 0, pitch: 1.0 },
+            { id: 1, key: '2', name: 'CRISP SNARE',    synthType: 'snare',     reverbMix: 10, delayMix: 0, pitch: 1.0 },
+            { id: 2, key: '3', name: 'CLOSED HAT',     synthType: 'closedhat', reverbMix: 4,  delayMix: 0, pitch: 1.0 },
+            { id: 3, key: '4', name: 'OPEN HI-HAT',    synthType: 'openhat',   reverbMix: 8,  delayMix: 0, pitch: 1.0 },
+            { id: 4, key: 'Q', name: 'STUDIO CLAP',    synthType: 'clap',      reverbMix: 12, delayMix: 0, pitch: 1.0 },
+            { id: 5, key: 'W', name: 'HI RACK TOM',    synthType: 'tom1',      reverbMix: 8,  delayMix: 0, pitch: 1.0 },
+            { id: 6, key: 'E', name: 'LOW FLOOR TOM',  synthType: 'tom2',      reverbMix: 8,  delayMix: 0, pitch: 1.0 },
+            { id: 7, key: 'R', name: 'CRASH CYMBAL',   synthType: 'crash',     reverbMix: 14, delayMix: 0, pitch: 1.0 }
+        ];
+
+        const pads = DEFAULT_PAD_SPECS.map(spec => ({
+            id: spec.id,
+            keyBinding: spec.key,
+            name: spec.name,
+            synthType: spec.synthType,
+            sourceType: 'SYNTH', // 'SYNTH' | 'WAV' | 'EMPTY'
+            fileName: 'Factory Synth',
+            audioBuffer: null,
+            // Per-Pad Independent DSP Parameters
+            gain: 1.0,           // 0.0 to 1.5
+            pitch: spec.pitch,   // 0.5 to 2.0
+            pan: 0,              // -1.0 to 1.0
+            filterFreq: 20000,   // 200 to 20000 Hz
+            reverbMix: spec.reverbMix / 100, // 0.0 to 1.0
+            reverbDecay: 1.2,    // 0.3s to 4.5s  — tighter room
+            delayMix: spec.delayMix / 100,   // 0.0 to 1.0  — all zero by default
+            delayTime: 0.12,     // 0.04s to 0.90s — short 120ms default
+            delayFeedback: 0.15, // 0.0 to 0.85   — minimal repeats
+            cutSelf: false       // Default FALSE = Full Polyphonic Overlap (playing patches never cuts off previous hits)
+        }));
+
+        let selectedPadIndex = 0;
+        let editModeActive = false;
+        let isHorizontalLayout = true; // true = 4x2, false = 2x4
+        let isPanelMinimized = false;
+        let demoInterval = null;
+
+        /********************************************************************
+         * 3. TRIGGER PAD & TRUE MULTI-VOICE POLYPHONIC ROUTING
+         ********************************************************************/
+        function triggerPad(padIndex, velocity = 1.0) {
+            initAudioEngine();
+            const pad = pads[padIndex];
+            if (!pad) return;
+
+            // UI work is deferred so it never delays the sound
+            requestAnimationFrame(() => {
+                selectPad(padIndex, false);
+                flashPadVisual(padIndex);
+            });
+
+            // If patch was removed/cleared, show status on LCD and return
+            if (pad.sourceType === 'EMPTY') {
+                showLcdBanner(`PAD ${padIndex + 1} IS EMPTY — IMPORT WAV OR RESTORE`);
+                return;
+            }
+
+            // Lazy-build factory synth buffer if not yet created
+            if (!pad.audioBuffer && pad.sourceType === 'SYNTH') {
+                pad.audioBuffer = createFactoryDrumBuffer(pad.synthType);
+                drawWaveform(pad.audioBuffer);
+            }
+
+            if (!pad.audioBuffer) return;
+
+            const now = audioCtx.currentTime;
+            const bus = ensurePadBus(padIndex);
+            // DSP params are synced whenever a control changes (selectPad / sliders), not per hit
+
+            // Optional "Cut Self" mode: smoothly micro-fade ONLY this pad's previous dry voice over 8ms
+            // (Other pads 1..8 are 100% independent and NEVER touched)
+            if (pad.cutSelf && activePadVoices.has(padIndex)) {
+                const prevVoices = activePadVoices.get(padIndex);
+                prevVoices.forEach(voiceObj => {
+                    try {
+                        voiceObj.voiceGain.gain.cancelScheduledValues(now);
+                        voiceObj.voiceGain.gain.setValueAtTime(voiceObj.voiceGain.gain.value, now);
+                        voiceObj.voiceGain.gain.linearRampToValueAtTime(0.0001, now + 0.008);
+                        voiceObj.source.stop(now + 0.009);
+                    } catch (e) {}
+                });
+                prevVoices.clear();
+            }
+
+            // Spawn a fresh independent polyphonic voice connected to this pad's persistent DSP bus
+            const source = audioCtx.createBufferSource();
+            source.buffer = pad.audioBuffer;
+            source.playbackRate.setValueAtTime(pad.pitch, now);
+
+            const voiceGain = audioCtx.createGain();
+            voiceGain.gain.setValueAtTime(velocity, now);
+
+            source.connect(voiceGain);
+            voiceGain.connect(bus.inputNode);
+
+            if (!activePadVoices.has(padIndex)) {
+                activePadVoices.set(padIndex, new Set());
+            }
+            const voiceSet = activePadVoices.get(padIndex);
+            const voiceRecord = { source, voiceGain };
+            voiceSet.add(voiceRecord);
+
+            activeTotalVoices++;
+            updateVoiceCounterUI();
+
+            source.onended = () => {
+                if (voiceSet.has(voiceRecord)) {
+                    voiceSet.delete(voiceRecord);
+                }
+                activeTotalVoices = Math.max(0, activeTotalVoices - 1);
+                updateVoiceCounterUI();
+                try {
+                    source.disconnect();
+                    voiceGain.disconnect();
+                } catch (e) {}
+            };
+
+            source.start(now);
+            if (!triggerPad._latTimer) {
+                triggerPad._latTimer = setTimeout(() => { triggerPad._latTimer = null; updateLatencyDisplay(); }, 500);
+            }
+        }
+
+        function stopAllSounds() {
+            const now = audioCtx ? audioCtx.currentTime : 0;
+            activePadVoices.forEach(voiceSet => {
+                voiceSet.forEach(voiceObj => {
+                    try {
+                        voiceObj.voiceGain.gain.cancelScheduledValues(now);
+                        voiceObj.voiceGain.gain.setValueAtTime(0, now);
+                        voiceObj.source.stop(now);
+                    } catch (e) {}
+                });
+                voiceSet.clear();
+            });
+            activePadVoices.clear();
+            activeTotalVoices = 0;
+            updateVoiceCounterUI();
+
+            // Rebuild pad buses to flush any lingering delay feedback or reverb tails
+            if (audioCtx) {
+                padBuses.forEach(bus => {
+                    try {
+                        bus.inputNode.disconnect();
+                        bus.padGainNode.disconnect();
+                        bus.reverbWetGainNode.disconnect();
+                        bus.delayWetGainNode.disconnect();
+                    } catch (e) {}
+                });
+                padBuses.clear();
+                pads.forEach((_, idx) => ensurePadBus(idx));
+            }
+
+            if (demoInterval) {
+                clearInterval(demoInterval);
+                demoInterval = null;
+                updateDemoBeatButton();
+            }
+            showLcdBanner('ALL VOICES & FX TAILS MUTED');
+        }
+
+        /********************************************************************
+         * 4. RENDER THE 8 PADS & HANDLE MULTI-TOUCH + DRAG-AND-DROP
+         ********************************************************************/
+        function renderPads() {
+            const container = document.getElementById('padGridContainer');
+            container.innerHTML = '';
+
+            pads.forEach((pad, idx) => {
+                const padEl = document.createElement('div');
+                padEl.id = `drumPad-${idx}`;
+                padEl.dataset.padIndex = idx;
+                padEl.className = `drum-pad rounded-xl p-3 sm:p-4 flex flex-col justify-between cursor-pointer select-none ${idx === selectedPadIndex && editModeActive ? 'pad-selected-edit' : ''}`;
+
+                // Determine active FX badges
+                const hasRev = pad.reverbMix > 0.02;
+                const hasDly = pad.delayMix > 0.02;
+                const isCustomWav = pad.sourceType === 'WAV';
+                const isEmpty = pad.sourceType === 'EMPTY';
+
+                padEl.innerHTML = `
+                    <!-- Pad Top Row: Pad Number, Key Shortcut & Quick Edit Button -->
+                    <div class="flex items-center justify-between w-full z-10">
+                        <div class="flex items-center gap-1.5 pointer-events-none">
+                            <span class="mono-font text-xs sm:text-sm font-extrabold px-1.5 py-0.5 rounded bg-black/50 text-slate-300 border border-white/10">
+                                ${idx + 1}
+                            </span>
+                            <span class="hidden sm:inline-block mono-font text-[10px] text-slate-500 font-semibold">
+                                [${pad.keyBinding}]
+                            </span>
+                            <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-400/25 mono-font">
+                                ${pad.cutSelf ? 'CUT' : 'POLY'}
+                            </span>
+                            ${isCustomWav ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 mono-font">WAV</span>` : ''}
+                            ${isEmpty ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-400/30 mono-font">EMPTY</span>` : ''}
+                        </div>
+
+                        <!-- Quick Pad Edit / Upload Trigger Button -->
+                        <button type="button" data-edit-pad="${idx}" class="pad-edit-btn w-7 h-7 rounded-lg bg-black/40 hover:bg-cyan-500/30 text-slate-400 hover:text-cyan-300 border border-white/10 flex items-center justify-center text-xs transition" title="Edit or replace the sample on Pad ${idx + 1}">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </button>
+                    </div>
+
+                    <!-- Pad Center: Subtle Patch Name & Active FX Pills -->
+                    <div class="my-auto py-1 flex flex-col items-start pointer-events-none">
+                        <div id="padTitle-${idx}" class="text-xs sm:text-sm font-bold tracking-wide ${isEmpty ? 'text-slate-600 italic' : 'text-slate-200/90'} uppercase truncate max-w-full">
+                            ${pad.name}
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1 mt-1">
+                            ${hasRev ? `<span class="text-[9px] mono-font px-1.5 py-0.2 rounded bg-cyan-500/15 text-cyan-300/90">REV ${Math.round(pad.reverbMix*100)}%</span>` : ''}
+                            ${hasDly ? `<span class="text-[9px] mono-font px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-300/90">DLY ${Math.round(pad.delayMix*100)}%</span>` : ''}
+                            ${pad.pitch !== 1 ? `<span class="text-[9px] mono-font px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-300/90">${pad.pitch.toFixed(2)}x</span>` : ''}
+                        </div>
+                    </div>
+
+                    <!-- Pad Bottom Row: NUX DP-2000 Authentic Bottom-Right Corner LED Indicator -->
+                    <div class="flex items-center justify-between w-full pointer-events-none">
+                        <span class="text-[10px] mono-font text-slate-500 truncate max-w-[75%]">
+                            ${isCustomWav ? pad.fileName : (isEmpty ? 'Drop WAV here' : 'Internal Synth')}
+                        </span>
+                        <div id="padLed-${idx}" class="pad-led ${idx === selectedPadIndex ? 'led-selected' : (isCustomWav ? 'led-custom' : '')}"></div>
+                    </div>
+                `;
+
+                // PointerDown handles both desktop mouse clicks and multi-finger simultaneous touch pointers cleanly!
+                padEl.addEventListener('pointerdown', (e) => {
+                    if (e.pointerType === 'mouse' && e.button !== 0) return;
+                    if (e.target.closest('.pad-edit-btn')) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        openPadForEditing(idx);
+                        return;
+                    }
+                    e.preventDefault();
+                    triggerPad(idx, 1.0);
+                });
+
+                // Drag & Drop WAV File directly onto Pad
+                padEl.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    padEl.classList.add('drag-over');
+                });
+                padEl.addEventListener('dragleave', () => {
+                    padEl.classList.remove('drag-over');
+                });
+                padEl.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    padEl.classList.remove('drag-over');
+                    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                        loadAudioFileIntoPad(idx, e.dataTransfer.files[0]);
+                    }
+                });
+
+                container.appendChild(padEl);
+            });
+        }
+
+        const padFlashTimers = new Map();
+        function flashPadVisual(padIndex) {
+            const padEl = document.getElementById(`drumPad-${padIndex}`);
+            const ledEl = document.getElementById(`padLed-${padIndex}`);
+            if (!padEl || !ledEl) return;
+
+            padEl.classList.add('pad-triggered');
+            ledEl.classList.add('led-hit');
+
+            if (padFlashTimers.has(padIndex)) {
+                clearTimeout(padFlashTimers.get(padIndex));
+            }
+            const timerId = setTimeout(() => {
+                padEl.classList.remove('pad-triggered');
+                ledEl.classList.remove('led-hit');
+            }, 120);
+            padFlashTimers.set(padIndex, timerId);
+        }
+
+        function openPadForEditing(padIndex) {
+            selectedPadIndex = padIndex;
+            if (!editModeActive) {
+                toggleEditMode(true);
+            }
+            selectPad(padIndex, true);
+            // If user clicked the corner edit icon while already in edit mode, open WAV file picker directly
+            showLcdBanner(`EDITING PAD ${padIndex + 1}`);
+        }
+
+        /********************************************************************
+         * 5. WAV / AUDIO FILE IMPORT, REPLACE & REMOVE WORKFLOW
+         ********************************************************************/
+        async function loadAudioFileIntoPad(padIndex, file, preview = true) {
+            if (!file) return;
+            initAudioEngine();
+
+            showLcdBanner(`LOADING ${file.name.toUpperCase()}...`);
+
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                const keepCopy = arrayBuffer.slice(0);   // decodeAudioData consumes its buffer
+                const decodedBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+                let newSampleId = null;
+                if (libraryReady) {
+                    newSampleId = await addSample(file.name, keepCopy);
+                    decodeCache.set(newSampleId, decodedBuffer);
+                }
+
+                const cleanName = file.name.replace(/\.[^/.]+$/, '').substring(0, 18).toUpperCase();
+                const pad = pads[padIndex];
+                pad.audioBuffer = decodedBuffer;
+                pad.sourceType = 'WAV';
+                pad.sampleId = newSampleId;
+                if (newSampleId) scheduleGc();
+                pad.fileName = file.name;
+                pad.name = cleanName || `SAMPLE ${padIndex + 1}`;
+
+                selectPad(padIndex, true);
+                renderPads();
+                if (preview) triggerPad(padIndex, 1.0);
+                showLcdBanner(`LOADED WAV -> PAD ${padIndex + 1}`);
+            } catch (err) {
+                console.error('Audio decode error:', err);
+                showLcdBanner('UNSUPPORTED AUDIO FILE FORMAT');
+            }
+        }
+
+        function removePatchFromPad(padIndex) {
+            const pad = pads[padIndex];
+            pad.audioBuffer = null;
+            pad.sourceType = 'EMPTY';
+            pad.sampleId = null;
+            scheduleGc();
+            pad.fileName = 'No Sample';
+            pad.name = 'EMPTY PAD';
+            renderPads();
+            selectPad(padIndex, true);
+            showLcdBanner(`PAD ${padIndex + 1} CLEARED`);
+        }
+
+        function restoreDefaultSynthPad(padIndex) {
+            initAudioEngine();
+            const spec = DEFAULT_PAD_SPECS[padIndex];
+            const pad = pads[padIndex];
+            pad.name = spec.name;
+            pad.synthType = spec.synthType;
+            pad.sourceType = 'SYNTH';
+            pad.sampleId = null;
+            scheduleGc();
+            pad.fileName = 'Factory Synth';
+            pad.audioBuffer = createFactoryDrumBuffer(spec.synthType);
+            pad.gain = 1.0;
+            pad.pitch = spec.pitch;
+            pad.pan = 0;
+            pad.filterFreq = 20000;
+            pad.reverbMix = spec.reverbMix / 100;
+            pad.reverbDecay = 1.8;
+            pad.delayMix = spec.delayMix / 100;
+            pad.delayTime = 0.28;
+            pad.delayFeedback = 0.35;
+            pad.cutSelf = false;
+
+            syncPadBusParams(padIndex);
+            renderPads();
+            selectPad(padIndex, true);
+            triggerPad(padIndex, 1.0);
+            showLcdBanner(`PAD ${padIndex + 1} FACTORY RESTORED`);
+        }
+
+        /********************************************************************
+         * 6. LCD DISPLAY, WAVEFORM RENDERER & EDIT DRAWER SYNC
+         ********************************************************************/
+        function selectPad(padIndex, updateFullGrid = false) {
+            selectedPadIndex = (padIndex + 8) % 8;
+            const pad = pads[selectedPadIndex];
+
+            // Ensure factory synth buffer exists so LCD waveform always looks alive
+            if (!pad.audioBuffer && pad.sourceType === 'SYNTH' && audioCtx) {
+                pad.audioBuffer = createFactoryDrumBuffer(pad.synthType);
+            }
+
+            // Sync live DSP bus parameters for this pad
+            syncPadBusParams(selectedPadIndex);
+
+            // Update LED & border highlight without rebuilding DOM (rebuilding DOM during touch cancels multi-touch!)
+            pads.forEach((p, idx) => {
+                const padEl = document.getElementById(`drumPad-${idx}`);
+                const ledEl = document.getElementById(`padLed-${idx}`);
+                if (padEl) {
+                    padEl.classList.toggle('pad-selected-edit', idx === selectedPadIndex && editModeActive);
+                }
+                if (ledEl) {
+                    ledEl.classList.toggle('led-selected', idx === selectedPadIndex);
+                    ledEl.classList.toggle('led-custom', idx !== selectedPadIndex && p.sourceType === 'WAV');
+                }
+            });
+
+            if (updateFullGrid) {
+                renderPads();
+            }
+
+            // Update Top Stepper Badge
+            document.getElementById('selectedPadBadge').textContent = `PAD ${selectedPadIndex + 1}`;
+
+            // Update LCD Display
+            document.getElementById('lcdPadNum').textContent = `PAD 0${selectedPadIndex + 1}`;
+            document.getElementById('lcdPatchName').textContent = pad.name;
+            document.getElementById('lcdSourceType').textContent = pad.sourceType;
+            document.getElementById('lcdVol').textContent = `${Math.round(pad.gain * 100)}%`;
+            document.getElementById('lcdPitch').textContent = `${pad.pitch.toFixed(2)}x`;
+            document.getElementById('lcdRev').textContent = `${Math.round(pad.reverbMix * 100)}%`;
+            document.getElementById('lcdDly').textContent = `${Math.round(pad.delayMix * 100)}%`;
+
+            // Draw Waveform on LCD Canvas
+            drawWaveform(pad.audioBuffer);
+
+            // Sync Rotary Knobs
+            updateRotaryKnobVisuals();
+
+            // Sync Edit Drawer Controls
+            document.getElementById('drawerPadTitle').textContent = `EDITING PAD ${selectedPadIndex + 1} [${pad.keyBinding}]`;
+            document.getElementById('patchFileBadge').textContent = pad.fileName;
+            document.getElementById('inputPatchName').value = pad.name;
+
+            document.getElementById('sliderPadGain').value = Math.round(pad.gain * 100);
+            document.getElementById('valPadGain').textContent = `${Math.round(pad.gain * 100)}%`;
+
+            document.getElementById('sliderPadPitch').value = Math.round(pad.pitch * 100);
+            document.getElementById('valPadPitch').textContent = `${pad.pitch.toFixed(2)}x`;
+
+            document.getElementById('sliderReverbMix').value = Math.round(pad.reverbMix * 100);
+            document.getElementById('valReverbMix').textContent = `${Math.round(pad.reverbMix * 100)}%`;
+
+            document.getElementById('sliderReverbDecay').value = Math.round(pad.reverbDecay * 10);
+            document.getElementById('valReverbDecay').textContent = `${pad.reverbDecay.toFixed(1)}s`;
+
+            document.getElementById('sliderFilterFreq').value = pad.filterFreq;
+            document.getElementById('valFilterFreq').textContent = `${pad.filterFreq} Hz`;
+
+            document.getElementById('sliderPadPan').value = Math.round(pad.pan * 100);
+            document.getElementById('valPadPan').textContent = pad.pan === 0 ? 'CENTER' : (pad.pan < 0 ? `L ${Math.abs(Math.round(pad.pan * 100))}%` : `R ${Math.round(pad.pan * 100)}%`);
+
+            document.getElementById('sliderDelayMix').value = Math.round(pad.delayMix * 100);
+            document.getElementById('valDelayMix').textContent = `${Math.round(pad.delayMix * 100)}%`;
+
+            document.getElementById('sliderDelayTime').value = Math.round(pad.delayTime * 1000);
+            document.getElementById('valDelayTime').textContent = `${Math.round(pad.delayTime * 1000)} ms`;
+
+            document.getElementById('sliderDelayFeedback').value = Math.round(pad.delayFeedback * 100);
+            document.getElementById('valDelayFeedback').textContent = `${Math.round(pad.delayFeedback * 100)}%`;
+
+            // Polyphony vs Cut-Self buttons
+            const btnPoly = document.getElementById('btnPolyMode');
+            const btnMono = document.getElementById('btnMonoMode');
+            if (pad.cutSelf) {
+                btnMono.className = 'px-2.5 py-1 bg-cyan-600 text-white font-semibold';
+                btnPoly.className = 'px-2.5 py-1 bg-slate-800 text-slate-300 font-semibold';
+            } else {
+                btnPoly.className = 'px-2.5 py-1 bg-cyan-600 text-white font-semibold';
+                btnMono.className = 'px-2.5 py-1 bg-slate-800 text-slate-300 font-semibold';
+            }
+        }
+
+        let lastWaveBuffer = undefined, lastWaveWidth = 0;
+        function drawWaveform(audioBuffer, force = false) {
+            const canvas = document.getElementById('waveformCanvas');
+            if (!canvas) return;
+            if (!force && audioBuffer === lastWaveBuffer && canvas.clientWidth === lastWaveWidth) return;
+            lastWaveBuffer = audioBuffer; lastWaveWidth = canvas.clientWidth;
+            const ctx = canvas.getContext('2d');
+            const width = canvas.width = canvas.clientWidth || 260;
+            const height = canvas.height = canvas.clientHeight || 56;
+
+            ctx.clearRect(0, 0, width, height);
+
+            // Subtle Grid lines
+            ctx.strokeStyle = 'rgba(0, 240, 255, 0.1)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, height / 2);
+            ctx.lineTo(width, height / 2);
+            ctx.stroke();
+
+            if (!audioBuffer) {
+                ctx.fillStyle = 'rgba(0, 240, 255, 0.45)';
+                ctx.font = '11px "JetBrains Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText('TAP PAD TO INITIALIZE WAVEFORM', width / 2, height / 2 + 4);
+                return;
+            }
+
+            const data = audioBuffer.getChannelData(0);
+            const step = Math.max(1, Math.ceil(data.length / width));
+            const amp = height / 2;
+
+            ctx.strokeStyle = '#00f0ff';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+
+            // Stride-sample long files so huge WAVs don't block the main thread
+            const stride = Math.max(1, Math.floor(step / 64));
+            for (let i = 0; i < width; i++) {
+                let min = 1.0;
+                let max = -1.0;
+                for (let j = 0; j < step; j += stride) {
+                    const datum = data[(i * step) + j];
+                    if (datum === undefined) break;
+                    if (datum < min) min = datum;
+                    if (datum > max) max = datum;
+                }
+                ctx.moveTo(i, (1 + min) * amp);
+                ctx.lineTo(i, (1 + max) * amp);
+            }
+            ctx.stroke();
+        }
+
+        let lcdBannerTimeout = null;
+        function showLcdBanner(text) {
+            const msgEl = document.getElementById('lcdOverlayMsg');
+            msgEl.textContent = text;
+            msgEl.classList.remove('hidden');
+            if (lcdBannerTimeout) clearTimeout(lcdBannerTimeout);
+            lcdBannerTimeout = setTimeout(() => {
+                msgEl.classList.add('hidden');
+            }, 1500);
+        }
+
+        function toggleEditMode(forceState) {
+            editModeActive = typeof forceState === 'boolean' ? forceState : !editModeActive;
+            const btnEdit = document.getElementById('btnEditMode');
+            const lcdMode = document.getElementById('lcdModeStatus');
+            const drawer = document.getElementById('patchEditDrawer');
+
+            btnEdit.classList.toggle('active-glow-cyan', editModeActive);
+            lcdMode.textContent = editModeActive ? 'PAD EDIT' : 'PERFORM';
+            lcdMode.className = editModeActive ? 'text-[10px] text-cyan-300 font-bold animate-pulse' : 'text-[10px] text-amber-400 font-semibold';
+
+            drawer.classList.toggle('hidden', !editModeActive);
+            selectPad(selectedPadIndex, true);
+        }
+
+        /********************************************************************
+         * 7. INTERACTIVE ROTARY HARDWARE KNOBS
+         ********************************************************************/
+        function updateRotaryKnobVisuals() {
+            const pad = pads[selectedPadIndex];
+
+            // Map 0..1 to -135deg..+135deg
+            const setRot = (id, normVal) => {
+                const deg = -135 + (Math.max(0, Math.min(1, normVal)) * 270);
+                const el = document.getElementById(id);
+                if (el) el.style.transform = `rotate(${deg}deg)`;
+            };
+
+            setRot('knobMasterInd', masterVolume);
+            document.getElementById('knobMasterVal').textContent = `${Math.round(masterVolume * 100)}%`;
+
+            setRot('knobRevInd', pad.reverbMix);
+            document.getElementById('knobRevVal').textContent = `${Math.round(pad.reverbMix * 100)}%`;
+
+            setRot('knobDlyInd', pad.delayMix);
+            document.getElementById('knobDlyVal').textContent = `${Math.round(pad.delayMix * 100)}%`;
+
+            setRot('knobPitchInd', (pad.pitch - 0.5) / 1.5);
+            document.getElementById('knobPitchVal').textContent = `${pad.pitch.toFixed(1)}x`;
+        }
+
+        function setupRotaryKnobs() {
+            const knobs = document.querySelectorAll('.rotary-knob-outer');
+            knobs.forEach(knob => {
+                let startY = 0;
+                let dragging = false;
+                const param = knob.getAttribute('data-knob');
+
+                const onMove = (clientY) => {
+                    if (!dragging) return;
+                    const delta = (startY - clientY) * 0.007;
+                    startY = clientY;
+                    const pad = pads[selectedPadIndex];
+
+                    if (param === 'master') {
+                        masterVolume = Math.max(0, Math.min(1.0, masterVolume + delta));
+                        if (masterGainNode) masterGainNode.gain.value = masterVolume;
+                    } else if (param === 'reverb') {
+                        pad.reverbMix = Math.max(0, Math.min(1.0, pad.reverbMix + delta));
+                    } else if (param === 'delay') {
+                        pad.delayMix = Math.max(0, Math.min(1.0, pad.delayMix + delta));
+                    } else if (param === 'pitch') {
+                        pad.pitch = Math.max(0.5, Math.min(2.0, pad.pitch + delta * 1.5));
+                    }
+                    selectPad(selectedPadIndex, true);
+                };
+
+                knob.addEventListener('mousedown', (e) => {
+                    dragging = true;
+                    startY = e.clientY;
+                    e.preventDefault();
+                });
+                knob.addEventListener('touchstart', (e) => {
+                    dragging = true;
+                    startY = e.touches[0].clientY;
+                    e.preventDefault();
+                }, { passive: false });
+
+                window.addEventListener('mousemove', (e) => onMove(e.clientY));
+                window.addEventListener('touchmove', (e) => {
+                    if (dragging && e.touches[0]) onMove(e.touches[0].clientY);
+                }, { passive: false });
+
+                window.addEventListener('mouseup', () => { dragging = false; });
+                window.addEventListener('touchend', () => { dragging = false; });
+            });
+        }
+
+        /********************************************************************
+         * 8. VERTICAL & HORIZONTAL ORIENTATION + FULLSCREEN PERFORMANCE MODE
+         ********************************************************************/
+        function applyOrientationLayout(horizontal, requestFsIfHorizontal = false) {
+            isHorizontalLayout = horizontal;
+            const grid = document.getElementById('padGridContainer');
+            const badge = document.getElementById('orientationBadge');
+            const btnLabel = document.getElementById('orientationBtnLabel');
+
+            if (isHorizontalLayout) {
+                grid.classList.remove('grid-portrait');
+                grid.classList.add('grid-landscape');
+                grid.style.minHeight = isPanelMinimized ? '82dvh' : '';
+                if (badge) badge.innerHTML = '<i class="fa-solid fa-arrows-left-right"></i> 4x2 HORIZONTAL';
+                if (btnLabel) btnLabel.textContent = 'LAYOUT: 4x2';
+
+                // When switched to horizontal mode via user action or rotation, offer full-screen expansion
+                if (requestFsIfHorizontal && !document.fullscreenElement) {
+                    enterFullscreenPerformance();
+                }
+            } else {
+                grid.classList.remove('grid-landscape');
+                grid.classList.add('grid-portrait');
+                grid.style.minHeight = '540px';
+                if (badge) badge.innerHTML = '<i class="fa-solid fa-arrows-up-down"></i> 2x4 VERTICAL';
+                if (btnLabel) btnLabel.textContent = 'LAYOUT: 2x4';
+            }
+        }
+
+        function enterFullscreenPerformance() {
+            const elem = document.documentElement;
+            if (elem.requestFullscreen) {
+                elem.requestFullscreen().catch(() => {});
+            } else if (elem.webkitRequestFullscreen) {
+                elem.webkitRequestFullscreen();
+            }
+            document.getElementById('hardwareUnit').classList.add('performance-fullscreen');
+            document.getElementById('fullscreenLabel').textContent = 'EXIT FULL';
+        }
+
+        function exitFullscreenPerformance() {
+            if (document.fullscreenElement && document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+            }
+            document.getElementById('hardwareUnit').classList.remove('performance-fullscreen');
+            document.getElementById('fullscreenLabel').textContent = 'FULLSCREEN';
+        }
+
+        function toggleFullscreenMode() {
+            if (!document.fullscreenElement && !document.getElementById('hardwareUnit').classList.contains('performance-fullscreen')) {
+                enterFullscreenPerformance();
+            } else {
+                exitFullscreenPerformance();
+            }
+        }
+
+        // Listen for device rotation / orientation changes automatically
+        const landscapeQuery = window.matchMedia('(orientation: landscape)');
+        landscapeQuery.addEventListener('change', (e) => {
+            if (e.matches) {
+                // Device rotated to Horizontal Landscape -> switch to 4x2 & expand full screen
+                applyOrientationLayout(true, true);
+                showLcdBanner('HORIZONTAL 4x2 FULLSCREEN');
+            } else {
+                // Device rotated to Vertical Portrait -> switch to 2x4 vertical grid
+                applyOrientationLayout(false, false);
+                showLcdBanner('VERTICAL 2x4 PORTRAIT');
+            }
+        });
+
+        /********************************************************************
+         * 9. DEMO GROOVE SEQUENCER
+         ********************************************************************/
+        function toggleDemoGroove() {
+            initAudioEngine();
+            if (demoInterval) {
+                clearInterval(demoInterval);
+                demoInterval = null;
+                updateDemoBeatButton();
+                showLcdBanner('DEMO GROOVE STOPPED');
+                return;
+            }
+
+            let step = 0;
+            // 16-step groove triggering the 8 pads
+            const pattern = [
+                [0, 2],       // Step 0: Kick + Closed Hat
+                [2],          // Step 1: Closed Hat
+                [1, 4, 2],    // Step 2: Snare + Clap + Closed Hat
+                [2],          // Step 3: Closed Hat
+                [0, 2],       // Step 4: Kick + Hat
+                [0, 3],       // Step 5: Kick + Open Hat
+                [1, 2],       // Step 6: Snare + Hat
+                [5, 6]        // Step 7: Tom Fill
+            ];
+
+            demoInterval = setInterval(() => {
+                const padsToHit = pattern[step % pattern.length];
+                padsToHit.forEach(pIdx => triggerPad(pIdx, 0.9));
+                step++;
+            }, 220);
+
+            updateDemoBeatButton();
+            showLcdBanner('PLAYING DEMO GROOVE');
+        }
+
+        function updateDemoBeatButton() {
+            const btn = document.getElementById('btnDemoBeat');
+            const icon = document.getElementById('demoBeatIcon');
+            const text = document.getElementById('demoBeatText');
+            if (demoInterval) {
+                btn.classList.add('active-glow-red');
+                icon.className = 'fa-solid fa-stop';
+                text.textContent = 'STOP GROOVE';
+            } else {
+                btn.classList.remove('active-glow-red');
+                icon.className = 'fa-solid fa-play';
+                text.textContent = 'DEMO GROOVE';
+            }
+        }
+
+        /********************************************************************
+         * 9b. PATCH LIBRARY — saved patches (IndexedDB), zip import/export, switching
+         ********************************************************************/
+
+        // <ZIP>
+        // Minimal zip reader/writer (no external library, works offline).
+        const CRC_TABLE = (() => {
+            const t = new Uint32Array(256);
+            for (let n = 0; n < 256; n++) {
+                let c = n;
+                for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+                t[n] = c >>> 0;
+            }
+            return t;
+        })();
+        function crc32(u8) {
+            let c = 0xFFFFFFFF;
+            for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+            return (c ^ 0xFFFFFFFF) >>> 0;
+        }
+
+        // entries: [{ name, data: Uint8Array }]  ->  Blob (stored, uncompressed: audio is already compact)
+        function buildZip(entries) {
+            const enc = new TextEncoder();
+            const parts = [], central = [];
+            let offset = 0;
+            for (const e of entries) {
+                const nameBytes = enc.encode(e.name);
+                const crc = crc32(e.data);
+                const lh = new DataView(new ArrayBuffer(30));
+                lh.setUint32(0, 0x04034b50, true);
+                lh.setUint16(4, 20, true);
+                lh.setUint16(6, 0x0800, true);          // UTF-8 names
+                lh.setUint16(8, 0, true);               // method: stored
+                lh.setUint16(10, 0, true);
+                lh.setUint16(12, 0x21, true);           // date 1980-01-01
+                lh.setUint32(14, crc, true);
+                lh.setUint32(18, e.data.length, true);
+                lh.setUint32(22, e.data.length, true);
+                lh.setUint16(26, nameBytes.length, true);
+                lh.setUint16(28, 0, true);
+                parts.push(new Uint8Array(lh.buffer), nameBytes, e.data);
+
+                const ch = new DataView(new ArrayBuffer(46));
+                ch.setUint32(0, 0x02014b50, true);
+                ch.setUint16(4, 20, true);
+                ch.setUint16(6, 20, true);
+                ch.setUint16(8, 0x0800, true);
+                ch.setUint16(10, 0, true);
+                ch.setUint16(12, 0, true);
+                ch.setUint16(14, 0x21, true);
+                ch.setUint32(16, crc, true);
+                ch.setUint32(20, e.data.length, true);
+                ch.setUint32(24, e.data.length, true);
+                ch.setUint16(28, nameBytes.length, true);
+                ch.setUint32(42, offset, true);
+                central.push(new Uint8Array(ch.buffer), nameBytes);
+                offset += 30 + nameBytes.length + e.data.length;
+            }
+            let cdSize = 0;
+            central.forEach(c => { cdSize += c.length; });
+            const end = new DataView(new ArrayBuffer(22));
+            end.setUint32(0, 0x06054b50, true);
+            end.setUint16(8, entries.length, true);
+            end.setUint16(10, entries.length, true);
+            end.setUint32(12, cdSize, true);
+            end.setUint32(16, offset, true);
+            return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
+        }
+
+        // file: Blob/File  ->  [{ name, getData: () => Promise<ArrayBuffer> }]
+        // Reads only the directory up front; file bytes are read one at a time (phone-friendly).
+        async function readZip(file) {
+            const size = file.size;
+            const tailLen = Math.min(size, 65557);
+            const tail = new DataView(await file.slice(size - tailLen, size).arrayBuffer());
+            let eocd = -1;
+            for (let i = tailLen - 22; i >= 0; i--) {
+                if (tail.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+            }
+            if (eocd < 0) throw new Error('Not a valid zip file');
+            const total = tail.getUint16(eocd + 10, true);
+            const cdSize = tail.getUint32(eocd + 12, true);
+            const cdOff = tail.getUint32(eocd + 16, true);
+            if (cdOff === 0xFFFFFFFF || total === 0xFFFF) throw new Error('ZIP64 archives are not supported - split into smaller zips');
+            const cd = new DataView(await file.slice(cdOff, cdOff + cdSize).arrayBuffer());
+            const dec = new TextDecoder();
+            const out = [];
+            let p = 0;
+            for (let n = 0; n < total; n++) {
+                if (cd.getUint32(p, true) !== 0x02014b50) throw new Error('Corrupt zip directory');
+                const method = cd.getUint16(p + 10, true);
+                const csize = cd.getUint32(p + 20, true);
+                const nlen = cd.getUint16(p + 28, true);
+                const elen = cd.getUint16(p + 30, true);
+                const clen = cd.getUint16(p + 32, true);
+                const lOff = cd.getUint32(p + 42, true);
+                const name = dec.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nlen));
+                p += 46 + nlen + elen + clen;
+                if (name.endsWith('/')) continue;
+                out.push({
+                    name,
+                    getData: async () => {
+                        const lh = new DataView(await file.slice(lOff, lOff + 30).arrayBuffer());
+                        const start = lOff + 30 + lh.getUint16(26, true) + lh.getUint16(28, true);
+                        const raw = await file.slice(start, start + csize).arrayBuffer();
+                        if (method === 0) return raw;
+                        if (method === 8) {
+                            if (typeof DecompressionStream === 'undefined') {
+                                throw new Error('This browser cannot unzip compressed files - please update it');
+                            }
+                            const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+                            return await new Response(stream).arrayBuffer();
+                        }
+                        throw new Error('Unsupported zip compression method ' + method);
+                    }
+                });
+            }
+            return out;
+        }
+        // </ZIP>
+
+        /* ---------- IndexedDB (permanent storage on this device) ---------- */
+        const DB_NAME = 'dp2000-library';
+        let dbPromise = null;
+        function openDb() {
+            if (dbPromise) return dbPromise;
+            dbPromise = new Promise((resolve, reject) => {
+                const r = indexedDB.open(DB_NAME, 1);
+                r.onupgradeneeded = () => {
+                    const db = r.result;
+                    if (!db.objectStoreNames.contains('patches')) db.createObjectStore('patches', { keyPath: 'id' });
+                    if (!db.objectStoreNames.contains('samples')) db.createObjectStore('samples', { keyPath: 'id' });
+                };
+                r.onsuccess = () => resolve(r.result);
+                r.onerror = () => reject(r.error);
+            });
+            return dbPromise;
+        }
+        function idb(store, mode, fn) {
+            return openDb().then(db => new Promise((resolve, reject) => {
+                const tx = db.transaction(store, mode);
+                let result;
+                const req = fn(tx.objectStore(store));
+                if (req) req.onsuccess = () => { result = req.result; };
+                tx.oncomplete = () => resolve(result);
+                tx.onerror = () => reject(tx.error);
+                tx.onabort = () => reject(tx.error);
+            }));
+        }
+        const dbGet = (s, k) => idb(s, 'readonly', st => st.get(k));
+        const dbGetAll = (s) => idb(s, 'readonly', st => st.getAll());
+        const dbKeys = (s) => idb(s, 'readonly', st => st.getAllKeys());
+        const dbPut = (s, v) => idb(s, 'readwrite', st => st.put(v));
+        const dbDelete = (s, k) => idb(s, 'readwrite', st => st.delete(k));
+
+        // Fixed-width time prefix so old, unused samples can be cleaned up safely
+        function uid() {
+            return Date.now().toString(36).padStart(9, '0') + Math.random().toString(36).slice(2, 8).padEnd(6, '0');
+        }
+        function esc(s) {
+            return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+        function safeName(n) {
+            return String(n).replace(/[\\/:*?"<>|]+/g, '_').trim() || 'patch';
+        }
+        function fmtBytes(n) {
+            if (!n) return '0 MB';
+            const mb = n / 1048576;
+            return mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : Math.max(1, Math.round(mb)) + ' MB';
+        }
+        const natural = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+        const isAudioName = (n) => /\.(wav|mp3|ogg|oga|flac|m4a|aac|aif|aiff|webm|opus)$/i.test(n) && !String(n).split('/').pop().startsWith('.');
+        function cleanPadName(filename, idx) {
+            return filename.replace(/\.[^/.]+$/, '').substring(0, 18).toUpperCase() || `SAMPLE ${idx + 1}`;
+        }
+        function saveBlob(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+        }
+
+        /* ---------- Patch data model ---------- */
+        const PAD_SETTING_KEYS = ['name', 'sourceType', 'synthType', 'sampleId', 'fileName', 'gain', 'pitch', 'pan',
+            'filterFreq', 'reverbMix', 'reverbDecay', 'delayMix', 'delayTime', 'delayFeedback', 'cutSelf'];
+
+        function padRecordFromLive(p) {
+            const o = {};
+            PAD_SETTING_KEYS.forEach(k => { o[k] = p[k]; });
+            return o;
+        }
+        function defaultPadRecord(idx, kind) {
+            const spec = DEFAULT_PAD_SPECS[idx];
+            if (kind === 'SYNTH') {
+                return { name: spec.name, sourceType: 'SYNTH', synthType: spec.synthType, sampleId: null, fileName: 'Factory Synth',
+                    gain: 1, pitch: spec.pitch, pan: 0, filterFreq: 20000, reverbMix: spec.reverbMix / 100, reverbDecay: 1.2,
+                    delayMix: 0, delayTime: 0.12, delayFeedback: 0.15, cutSelf: false };
+            }
+            return { name: 'EMPTY PAD', sourceType: 'EMPTY', synthType: spec.synthType, sampleId: null, fileName: 'No Sample',
+                gain: 1, pitch: 1, pan: 0, filterFreq: 20000, reverbMix: 0.05, reverbDecay: 1.2,
+                delayMix: 0, delayTime: 0.12, delayFeedback: 0.15, cutSelf: false };
+        }
+        function settingsSignature() {
+            return JSON.stringify(pads.map(padRecordFromLive));
+        }
+
+        const patchesById = new Map();
+        let currentPatchId = null;
+        let targetPatchId = null;
+        let loadToken = 0;
+        let lastSavedSig = '';
+        let libraryReady = false;
+        const decodeCache = new Map();
+        const DECODE_CACHE_MAX = 48;
+        const synthCache = new Map();
+
+        function sortedPatches() {
+            return [...patchesById.values()].sort((a, b) => a.order - b.order);
+        }
+
+        async function addSample(name, arrayBuffer) {
+            const id = uid();
+            await dbPut('samples', { id, name, data: arrayBuffer });
+            return id;
+        }
+
+        async function getDecoded(sampleId) {
+            if (decodeCache.has(sampleId)) {
+                const b = decodeCache.get(sampleId);
+                decodeCache.delete(sampleId);
+                decodeCache.set(sampleId, b);
+                return b;
+            }
+            const rec = await dbGet('samples', sampleId);
+            if (!rec) return null;
+            try {
+                initAudioEngine();
+                const buf = await audioCtx.decodeAudioData(rec.data.slice(0));
+                decodeCache.set(sampleId, buf);
+                while (decodeCache.size > DECODE_CACHE_MAX) decodeCache.delete(decodeCache.keys().next().value);
+                return buf;
+            } catch (e) {
+                console.warn('Could not decode sample', sampleId, e);
+                return null;
+            }
+        }
+        function getSynthBuffer(type) {
+            if (!synthCache.has(type)) synthCache.set(type, createFactoryDrumBuffer(type));
+            return synthCache.get(type);
+        }
+
+        /* ---------- Load / save the active patch ---------- */
+        async function loadPatch(id, opts = {}) {
+            const patch = patchesById.get(id);
+            if (!patch) return;
+            targetPatchId = id;
+            const token = ++loadToken;
+            updatePatchBar();
+            if (currentPatchId && currentPatchId !== id) await savePatchNow();
+            if (!opts.silent) showLcdBanner('LOADING ' + patch.name.toUpperCase() + '...');
+            initAudioEngine();
+            const buffers = await Promise.all(patch.pads.map(rec => rec.sampleId ? getDecoded(rec.sampleId) : null));
+            if (token !== loadToken) return;   // a newer patch request replaced this one
+
+            patch.pads.forEach((rec, i) => {
+                const pad = pads[i];
+                Object.assign(pad, defaultPadRecord(i, 'EMPTY'), rec);
+                if (pad.sampleId) {
+                    if (buffers[i]) { pad.audioBuffer = buffers[i]; pad.sourceType = 'WAV'; }
+                    else { pad.audioBuffer = null; pad.sourceType = 'EMPTY'; pad.fileName = 'Missing sample'; }
+                } else if (pad.sourceType === 'SYNTH') {
+                    pad.audioBuffer = getSynthBuffer(pad.synthType);
+                } else {
+                    pad.audioBuffer = null;
+                    pad.sourceType = 'EMPTY';
+                }
+            });
+            currentPatchId = id;
+            try { localStorage.setItem('dp2000.lastPatch', id); } catch (e) {}
+            lastSavedSig = settingsSignature();
+            pads.forEach((_, i) => syncPadBusParams(i));
+            selectPad(selectedPadIndex, true);
+            updatePatchBar();
+            if (!opts.silent) showLcdBanner(patch.name.toUpperCase());
+            if (!document.getElementById('libraryOverlay').classList.contains('hidden')) renderLibrary();
+            setTimeout(prefetchNeighbors, 150);
+        }
+
+        function prefetchNeighbors() {
+            const list = sortedPatches();
+            if (list.length < 2) return;
+            const i = list.findIndex(p => p.id === currentPatchId);
+            [1, -1].forEach(d => {
+                const p = list[(i + d + list.length) % list.length];
+                if (p && p.id !== currentPatchId) {
+                    p.pads.forEach(r => { if (r.sampleId) getDecoded(r.sampleId); });
+                }
+            });
+        }
+
+        function stepPatch(dir) {
+            const list = sortedPatches();
+            if (list.length < 2) return;
+            const base = targetPatchId || currentPatchId;
+            const i = Math.max(0, list.findIndex(p => p.id === base));
+            loadPatch(list[(i + dir + list.length) % list.length].id);
+        }
+        function loadPatchByIndex(i) {
+            const list = sortedPatches();
+            if (list[i]) loadPatch(list[i].id);
+        }
+
+        function setSaveBadge(state) {
+            const el = document.getElementById('saveBadge');
+            if (!el) return;
+            el.textContent = state;
+            el.className = 'mono-font text-[10px] ' + (state === 'SAVED' ? 'text-emerald-400' : state === 'SAVING' ? 'text-amber-300' : 'text-rose-400');
+        }
+
+        async function savePatchNow() {
+            if (!libraryReady || !currentPatchId) return;
+            const sig = settingsSignature();
+            if (sig === lastSavedSig) return;
+            const patch = patchesById.get(currentPatchId);
+            if (!patch) return;
+            patch.pads = pads.map(padRecordFromLive);
+            patch.updated = Date.now();
+            lastSavedSig = sig;
+            setSaveBadge('SAVING');
+            try {
+                await dbPut('patches', patch);
+                setSaveBadge('SAVED');
+            } catch (e) {
+                console.warn('Save failed', e);
+                setSaveBadge('ERROR');
+            }
+        }
+
+        let gcTimer = null;
+        function scheduleGc() {
+            clearTimeout(gcTimer);
+            gcTimer = setTimeout(gcSamples, 5000);
+        }
+        // Remove stored samples no patch uses any more (only ones older than 2 minutes, to be import-safe)
+        async function gcSamples() {
+            if (!libraryReady) return;
+            try {
+                await savePatchNow();
+                const keys = await dbKeys('samples');
+                const used = new Set();
+                patchesById.forEach(p => p.pads.forEach(r => { if (r.sampleId) used.add(r.sampleId); }));
+                const cutoff = Date.now() - 120000;
+                for (const k of keys) {
+                    if (used.has(k)) continue;
+                    const ts = parseInt(String(k).slice(0, 9), 36);
+                    if (!(ts < cutoff)) continue;
+                    await dbDelete('samples', k);
+                    decodeCache.delete(k);
+                }
+            } catch (e) { console.warn('Cleanup failed', e); }
+        }
+
+        /* ---------- Create / import / export patches ---------- */
+        async function createPatch(name, padRecs) {
+            const order = Math.max(-1, ...[...patchesById.values()].map(p => p.order)) + 1;
+            const rec = { id: uid(), name: String(name || 'Untitled').slice(0, 40), order, created: Date.now(), updated: Date.now(), pads: padRecs };
+            await dbPut('patches', rec);
+            patchesById.set(rec.id, rec);
+            return rec;
+        }
+
+        // items: [{ name, getBuffer: () => Promise<ArrayBuffer> }] (max 8 used)
+        async function createPatchFromItems(name, items, tick) {
+            const recs = [];
+            for (let i = 0; i < 8; i++) {
+                const rec = defaultPadRecord(i, 'EMPTY');
+                const it = items[i];
+                if (it) {
+                    const ab = await it.getBuffer();
+                    rec.sampleId = await addSample(it.name, ab);
+                    rec.sourceType = 'WAV';
+                    rec.fileName = it.name;
+                    rec.name = cleanPadName(it.name, i);
+                }
+                recs.push(rec);
+                if (tick) tick();
+            }
+            return createPatch(name, recs);
+        }
+
+        async function createPatchFromMeta(meta, key, list) {
+            const recs = [];
+            for (let i = 0; i < 8; i++) {
+                const m = (meta.pads && meta.pads[i]) || {};
+                const rec = defaultPadRecord(i, 'EMPTY');
+                PAD_SETTING_KEYS.forEach(k => { if (k !== 'sampleId' && m[k] !== undefined) rec[k] = m[k]; });
+                rec.sampleId = null;
+                if (m.file) {
+                    const e = list.find(x => x.rel === m.file);
+                    if (e) {
+                        rec.sampleId = await addSample(m.fileName || m.file, await e.getData());
+                        rec.sourceType = 'WAV';
+                    } else { rec.sourceType = 'EMPTY'; }
+                } else if (m.sourceType !== 'SYNTH') {
+                    rec.sourceType = 'EMPTY';
+                }
+                recs.push(rec);
+            }
+            return createPatch(String(meta.name || key), recs);
+        }
+
+        // groups: Map<patchName, items[]>   ->  created patch records (8 sounds per patch, extra sounds spill to "Name 2", ...)
+        async function importGroups(groups) {
+            const names = [...groups.keys()].sort(natural);
+            let total = 0, done = 0;
+            names.forEach(n => { total += groups.get(n).length; });
+            const created = [];
+            for (const name of names) {
+                const items = groups.get(name).sort((a, b) => natural(a.path || a.name, b.path || b.name));
+                for (let c = 0; c * 8 < items.length; c++) {
+                    const chunk = items.slice(c * 8, c * 8 + 8);
+                    const pname = c === 0 ? name : `${name} ${c + 1}`;
+                    created.push(await createPatchFromItems(pname, chunk, () => { done++; setLibStatus(`Importing ${Math.min(done, total)} / ${total} sounds...`); }));
+                }
+            }
+            return created;
+        }
+
+        function groupFolderFiles(fileList) {
+            const groups = new Map();
+            for (const f of fileList) {
+                if (!isAudioName(f.name)) continue;
+                const parts = (f.webkitRelativePath || f.name).split('/');
+                let key;
+                if (parts.length >= 3) key = parts[1];          // Root/Tabla/Na.wav -> "Tabla"
+                else if (parts.length === 2) key = parts[0];    // Tabla/Na.wav     -> "Tabla"
+                else key = 'Imported';
+                if (!groups.has(key)) groups.set(key, []);
+                groups.get(key).push({ name: f.name, path: parts.slice(1).join('/') || f.name, getBuffer: () => f.arrayBuffer() });
+            }
+            return groups;
+        }
+
+        async function importZipFile(file) {
+            setLibStatus('Reading ' + file.name + '...');
+            const base = file.name.replace(/\.zip$/i, '');
+            let entries = await readZip(file);
+            entries = entries
+                .map(e => ({ ...e, name: e.name.replace(/\\/g, '/') }))
+                .filter(e => { const b = e.name.split('/').pop(); return b && !b.startsWith('.') && !e.name.startsWith('__MACOSX/'); });
+            const groups = new Map();
+            for (const e of entries) {
+                const parts = e.name.split('/');
+                const key = parts.length >= 2 ? parts[0] : base;
+                const rel = parts.length >= 2 ? parts.slice(1).join('/') : parts[0];
+                if (!groups.has(key)) groups.set(key, []);
+                groups.get(key).push({ ...e, rel });
+            }
+            const plain = new Map();
+            const created = [];
+            for (const [key, list] of groups) {
+                const metaEntry = list.find(e => e.rel.toLowerCase() === 'patch.json');
+                if (metaEntry) {
+                    try {
+                        const meta = JSON.parse(new TextDecoder().decode(await metaEntry.getData()));
+                        created.push(await createPatchFromMeta(meta, key, list));
+                        continue;
+                    } catch (err) { console.warn('Bad patch.json, importing as plain folder', err); }
+                }
+                const audio = list.filter(e => isAudioName(e.rel)).map(e => ({ name: e.rel.split('/').pop(), path: e.rel, getBuffer: () => e.getData() }));
+                if (audio.length) plain.set(key, audio);
+            }
+            created.push(...await importGroups(plain));
+            return created;
+        }
+
+        async function exportPatches(ids) {
+            const entries = [];
+            const enc = new TextEncoder();
+            const used = new Set();
+            for (const id of ids) {
+                const patch = patchesById.get(id);
+                if (!patch) continue;
+                let folder = safeName(patch.name);
+                while (used.has(folder.toLowerCase())) folder += '_';
+                used.add(folder.toLowerCase());
+                const meta = { format: 'dp2000-patch', version: 1, name: patch.name, pads: [] };
+                for (let i = 0; i < 8; i++) {
+                    const m = { ...patch.pads[i] };
+                    delete m.sampleId;
+                    m.file = null;
+                    if (patch.pads[i].sampleId) {
+                        const s = await dbGet('samples', patch.pads[i].sampleId);
+                        if (s) {
+                            const fname = `${String(i + 1).padStart(2, '0')}_${safeName(s.name)}`;
+                            entries.push({ name: `${folder}/${fname}`, data: new Uint8Array(s.data) });
+                            m.file = fname;
+                        }
+                    }
+                    meta.pads.push(m);
+                }
+                entries.push({ name: `${folder}/patch.json`, data: enc.encode(JSON.stringify(meta, null, 1)) });
+            }
+            return buildZip(entries);
+        }
+
+        async function normalizeOrders(list) {
+            for (let i = 0; i < list.length; i++) {
+                if (list[i].order !== i) { list[i].order = i; await dbPut('patches', list[i]); }
+            }
+        }
+
+        /* ---------- UI: patch bar, library panel ---------- */
+        function updatePatchBar() {
+            const list = sortedPatches();
+            const id = targetPatchId || currentPatchId;
+            const i = list.findIndex(p => p.id === id);
+            const p = list[i];
+            document.getElementById('patchBarName').textContent = p ? p.name : (libraryReady ? 'NO PATCH' : 'LOADING...');
+            document.getElementById('patchBarIndex').textContent = p ? `${String(i + 1).padStart(2, '0')}/${String(list.length).padStart(2, '0')}` : '--/--';
+        }
+
+        function setLibStatus(text) {
+            const el = document.getElementById('libStatus');
+            if (el) el.textContent = text || '';
+        }
+
+        async function refreshStorageInfo() {
+            const el = document.getElementById('libStorage');
+            if (!el) return;
+            try {
+                const est = await navigator.storage.estimate();
+                const persisted = navigator.storage.persisted ? await navigator.storage.persisted() : false;
+                el.textContent = `Storage on this device: ${fmtBytes(est.usage)} used of ${fmtBytes(est.quota)} · ${persisted ? 'protected from auto-cleanup' : 'not protected - keep zip backups'}`;
+            } catch (e) { el.textContent = ''; }
+        }
+
+        function renderLibrary() {
+            const list = sortedPatches();
+            const q = (document.getElementById('libSearch').value || '').trim().toLowerCase();
+            const activeId = targetPatchId || currentPatchId;
+            let html = '';
+            list.forEach((p, i) => {
+                if (q && !p.name.toLowerCase().includes(q)) return;
+                const wavs = p.pads.filter(r => r.sampleId).length;
+                const synth = p.pads.filter(r => r.sourceType === 'SYNTH').length;
+                const meta = wavs ? `${wavs} WAV` : (synth ? 'SYNTH' : 'EMPTY');
+                const active = p.id === activeId;
+                html += `
+                <div class="rounded-lg border ${active ? 'border-cyan-400 bg-cyan-950/40' : 'border-slate-700 bg-black/30'} px-2.5 py-2 flex flex-col gap-1.5">
+                    <button data-act="load" data-id="${p.id}" class="w-full text-left flex items-center gap-2 min-w-0">
+                        <span class="mono-font text-[10px] text-slate-500 w-6 shrink-0">${String(i + 1).padStart(2, '0')}</span>
+                        <span class="truncate text-sm font-semibold ${active ? 'text-cyan-200' : 'text-slate-100'}">${esc(p.name)}</span>
+                        <span class="mono-font text-[10px] text-slate-500 ml-auto shrink-0">${meta}</span>
+                    </button>
+                    <div class="flex flex-wrap gap-1.5 pl-8">
+                        <button data-act="up" data-id="${p.id}" title="Move up" class="lib-ic"><i class="fa-solid fa-arrow-up"></i></button>
+                        <button data-act="down" data-id="${p.id}" title="Move down" class="lib-ic"><i class="fa-solid fa-arrow-down"></i></button>
+                        <button data-act="rename" data-id="${p.id}" title="Rename" class="lib-ic"><i class="fa-solid fa-pen"></i></button>
+                        <button data-act="dup" data-id="${p.id}" title="Duplicate" class="lib-ic"><i class="fa-solid fa-copy"></i></button>
+                        <button data-act="export" data-id="${p.id}" title="Export as zip" class="lib-ic"><i class="fa-solid fa-download"></i></button>
+                        <button data-act="delete" data-id="${p.id}" title="Delete" class="lib-ic danger"><i class="fa-solid fa-trash-can"></i></button>
+                    </div>
+                </div>`;
+            });
+            document.getElementById('libList').innerHTML = html || '<div class="text-xs text-slate-500 p-3">No patches match.</div>';
+            document.getElementById('libCount').textContent = `${list.length} patch${list.length === 1 ? '' : 'es'} · tap a name to load`;
+        }
+
+        function openLibrary() {
+            document.getElementById('libraryOverlay').classList.remove('hidden');
+            setLibStatus('');
+            renderLibrary();
+            refreshStorageInfo();
+        }
+        function closeLibrary() {
+            document.getElementById('libraryOverlay').classList.add('hidden');
+        }
+
+        async function onLibListClick(e) {
+            const b = e.target.closest('[data-act]');
+            if (!b) return;
+            const id = b.dataset.id;
+            const act = b.dataset.act;
+            const patch = patchesById.get(id);
+            if (!patch) return;
+            if (act === 'load') { closeLibrary(); loadPatch(id); return; }
+            try {
+                await savePatchNow();
+                if (act === 'rename') {
+                    const n = prompt('Patch name:', patch.name);
+                    if (n && n.trim()) { patch.name = n.trim().slice(0, 40); await dbPut('patches', patch); }
+                } else if (act === 'dup') {
+                    const list = sortedPatches();
+                    const copy = { ...patch, id: uid(), name: (patch.name + ' Copy').slice(0, 40), created: Date.now(), updated: Date.now(),
+                        order: patch.order + 0.5, pads: JSON.parse(JSON.stringify(patch.pads)) };
+                    await dbPut('patches', copy);
+                    patchesById.set(copy.id, copy);
+                    await normalizeOrders(sortedPatches());
+                } else if (act === 'export') {
+                    setLibStatus('Building zip...');
+                    saveBlob(await exportPatches([id]), safeName(patch.name) + '.zip');
+                    setLibStatus('Exported "' + patch.name + '"');
+                } else if (act === 'delete') {
+                    if (confirm(`Delete "${patch.name}"? This cannot be undone.`)) {
+                        const idx = sortedPatches().findIndex(p => p.id === id);
+                        await dbDelete('patches', id);
+                        patchesById.delete(id);
+                        if (patchesById.size === 0) {
+                            await createPatch('Factory Synth Kit', Array.from({ length: 8 }, (_, i) => defaultPadRecord(i, 'SYNTH')));
+                        }
+                        const rest = sortedPatches();
+                        await normalizeOrders(rest);
+                        if (id === currentPatchId || id === targetPatchId) {
+                            currentPatchId = null;
+                            targetPatchId = null;
+                            loadPatch(rest[Math.min(idx, rest.length - 1)].id);
+                        }
+                        scheduleGc();
+                    }
+                } else if (act === 'up' || act === 'down') {
+                    const list = sortedPatches();
+                    const i = list.findIndex(p => p.id === id);
+                    const j = act === 'up' ? i - 1 : i + 1;
+                    if (j >= 0 && j < list.length) {
+                        [list[i], list[j]] = [list[j], list[i]];
+                        await normalizeOrders(list);
+                    }
+                }
+            } catch (err) {
+                console.error(err);
+                setLibStatus('Error: ' + (err && err.message || err));
+            }
+            renderLibrary();
+            updatePatchBar();
+        }
+
+        async function runImport(fn) {
+            try {
+                const created = await fn();
+                if (created && created.length) {
+                    setLibStatus(`Imported ${created.length} patch${created.length > 1 ? 'es' : ''}`);
+                    renderLibrary();
+                    updatePatchBar();
+                    await loadPatch(created[0].id);
+                    renderLibrary();
+                    refreshStorageInfo();
+                } else {
+                    setLibStatus('No audio files found to import.');
+                }
+            } catch (err) {
+                console.error(err);
+                setLibStatus('Import failed: ' + (err && err.message || err));
+            }
+        }
+
+        /* ---------- MIDI: saved settings + patch switching notes ---------- */
+        let navNotes = { next: null, prev: null };
+        let navLearn = null;
+
+        function saveMidiSettings() {
+            try { localStorage.setItem('dp2000.midi', JSON.stringify({ map: midiNoteMap, nav: navNotes, ch: midiChannelFilter })); } catch (e) {}
+        }
+        function updateNavLabels() {
+            const f = n => (n === null || n === undefined) ? '—' : `${midiNoteName(n)} (#${n})`;
+            const p = document.getElementById('navPrevNote'), n = document.getElementById('navNextNote');
+            if (p) p.textContent = f(navNotes.prev);
+            if (n) n.textContent = f(navNotes.next);
+            const bp = document.getElementById('btnLearnPrevPatch'), bn = document.getElementById('btnLearnNextPatch');
+            if (bp) bp.classList.toggle('active-glow-red', navLearn === 'prev');
+            if (bn) bn.classList.toggle('active-glow-red', navLearn === 'next');
+        }
+        function loadMidiSettings() {
+            try {
+                const s = JSON.parse(localStorage.getItem('dp2000.midi') || 'null');
+                if (s) {
+                    if (s.map && typeof s.map === 'object') midiNoteMap = s.map;
+                    if (s.nav) navNotes = { next: s.nav.next ?? null, prev: s.nav.prev ?? null };
+                    if (typeof s.ch === 'number') {
+                        midiChannelFilter = s.ch;
+                        const sel = document.getElementById('midiChannelSelect');
+                        if (sel) sel.value = String(s.ch);
+                    }
+                }
+            } catch (e) {}
+            renderMidiNoteGrid();
+            updateNavLabels();
+        }
+        function assignNavNote(which, note) {
+            Object.keys(midiNoteMap).forEach(k => { if (parseInt(k) === note) delete midiNoteMap[k]; });
+            const other = which === 'next' ? 'prev' : 'next';
+            if (navNotes[other] === note) navNotes[other] = null;
+            navNotes[which] = note;
+            navLearn = null;
+            saveMidiSettings();
+            renderMidiNoteGrid();
+            updateNavLabels();
+            showLcdBanner(`${which.toUpperCase()} PATCH = NOTE ${midiNoteName(note)} (#${note})`);
+        }
+        function toggleNavLearn(which) {
+            if (navLearn === which) { navLearn = null; }
+            else {
+                navLearn = which;
+                if (!midiAccess) initMidi();
+                showLcdBanner(`HIT A MIDI NOTE FOR ${which.toUpperCase()} PATCH`);
+            }
+            updateNavLabels();
+        }
+
+        /* ---------- Wire up all library UI ---------- */
+        function wireLibraryUi() {
+            const $ = id => document.getElementById(id);
+            $('btnPatchPrev').addEventListener('click', () => stepPatch(-1));
+            $('btnPatchNext').addEventListener('click', () => stepPatch(1));
+            $('btnOpenLibrary').addEventListener('click', openLibrary);
+            $('btnLibClose').addEventListener('click', closeLibrary);
+            $('libraryOverlay').addEventListener('pointerdown', e => { if (e.target === $('libraryOverlay')) closeLibrary(); });
+            window.addEventListener('keydown', e => { if (e.key === 'Escape') closeLibrary(); });
+            $('libSearch').addEventListener('input', renderLibrary);
+            $('libList').addEventListener('click', onLibListClick);
+
+            $('btnLibNew').addEventListener('click', async () => {
+                const name = prompt('Name for the new empty patch:', 'New Patch');
+                if (name === null) return;
+                const rec = await createPatch(name.trim() || 'New Patch', Array.from({ length: 8 }, (_, i) => defaultPadRecord(i, 'EMPTY')));
+                renderLibrary();
+                await loadPatch(rec.id);
+                renderLibrary();
+                setLibStatus('Created. Close this panel, then drop or import sounds onto the pads.');
+            });
+            $('btnLibFolder').addEventListener('click', () => $('folderInput').click());
+            $('btnLibZip').addEventListener('click', () => $('zipInput').click());
+            $('btnLibFiles').addEventListener('click', () => $('filesPatchInput').click());
+            $('btnLibExportAll').addEventListener('click', async () => {
+                try {
+                    await savePatchNow();
+                    setLibStatus('Building zip of all patches...');
+                    saveBlob(await exportPatches(sortedPatches().map(p => p.id)), 'DP-2000-all-patches.zip');
+                    setLibStatus('Exported all patches');
+                } catch (err) { setLibStatus('Export failed: ' + (err && err.message || err)); }
+            });
+
+            $('folderInput').addEventListener('change', async e => {
+                const files = Array.from(e.target.files || []);
+                e.target.value = '';
+                if (!files.length) return;
+                await runImport(async () => importGroups(groupFolderFiles(files)));
+            });
+            $('zipInput').addEventListener('change', async e => {
+                const files = Array.from(e.target.files || []);
+                e.target.value = '';
+                if (!files.length) return;
+                await runImport(async () => {
+                    const all = [];
+                    for (const f of files) all.push(...await importZipFile(f));
+                    return all;
+                });
+            });
+            $('filesPatchInput').addEventListener('change', async e => {
+                const files = Array.from(e.target.files || []).filter(f => isAudioName(f.name));
+                e.target.value = '';
+                if (!files.length) return;
+                const name = prompt('Name for the new patch:', 'New Patch');
+                if (name === null) return;
+                await runImport(async () => {
+                    const groups = new Map();
+                    groups.set(name.trim() || 'New Patch', files.map(f => ({ name: f.name, path: f.name, getBuffer: () => f.arrayBuffer() })));
+                    return importGroups(groups);
+                });
+            });
+
+            $('btnLearnPrevPatch').addEventListener('click', () => toggleNavLearn('prev'));
+            $('btnLearnNextPatch').addEventListener('click', () => toggleNavLearn('next'));
+            $('btnClearNav').addEventListener('click', () => {
+                navNotes = { next: null, prev: null };
+                navLearn = null;
+                saveMidiSettings();
+                updateNavLabels();
+            });
+
+            window.addEventListener('pagehide', () => { savePatchNow(); });
+            document.addEventListener('visibilitychange', () => { if (document.hidden) savePatchNow(); });
+        }
+
+        async function initPatchLibrary() {
+            try {
+                const recs = await dbGetAll('patches');
+                recs.forEach(r => patchesById.set(r.id, r));
+                if (patchesById.size === 0) {
+                    await createPatch('Factory Synth Kit', Array.from({ length: 8 }, (_, i) => defaultPadRecord(i, 'SYNTH')));
+                }
+                libraryReady = true;
+                let id = null;
+                try { id = localStorage.getItem('dp2000.lastPatch'); } catch (e) {}
+                if (!id || !patchesById.has(id)) id = sortedPatches()[0].id;
+                await loadPatch(id, { silent: true });
+                setInterval(savePatchNow, 700);
+                setTimeout(gcSamples, 4000);
+                if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+            } catch (err) {
+                console.error(err);
+                document.getElementById('patchBarName').textContent = 'STORAGE UNAVAILABLE';
+                showLcdBanner("STORAGE UNAVAILABLE - PATCHES WON'T SAVE");
+            }
+        }
+
+
+        /********************************************************************
+         * 10. EVENT LISTENERS & INITIALIZATION
+         ********************************************************************/
+        window.onload = function () {
+            // Initial layout detection based on screen aspect ratio
+            const startHorizontal = window.innerWidth >= window.innerHeight || window.innerWidth >= 640;
+            applyOrientationLayout(startHorizontal, false);
+
+            renderPads();
+            selectPad(0, false);
+            setupRotaryKnobs();
+            drawWaveform(null);
+
+            // Single Pad File Input handler
+            const padFileInput = document.getElementById('padFileInput');
+            padFileInput.addEventListener('change', (e) => {
+                if (e.target.files && e.target.files[0]) {
+                    loadAudioFileIntoPad(selectedPadIndex, e.target.files[0]);
+                    e.target.value = '';
+                }
+            });
+
+            // Batch Kit WAV File Input handler (loads up to 8 WAVs into pads 1..8)
+            const batchFileInput = document.getElementById('batchFileInput');
+            batchFileInput.addEventListener('change', async (e) => {
+                const files = Array.from(e.target.files || []).sort((a, b) => natural(a.name, b.name)).slice(0, 8);
+                for (let i = 0; i < files.length; i++) {
+                    await loadAudioFileIntoPad(i, files[i], false);
+                }
+                e.target.value = '';
+            });
+
+            // Top Bar Controls
+            document.getElementById('btnBatchImport').addEventListener('click', () => batchFileInput.click());
+
+            document.getElementById('btnToggleOrientation').addEventListener('click', () => {
+                applyOrientationLayout(!isHorizontalLayout, !isHorizontalLayout);
+            });
+
+            document.getElementById('btnTogglePanel').addEventListener('click', () => {
+                isPanelMinimized = !isPanelMinimized;
+                const panel = document.getElementById('controlPanelSection');
+                const label = document.getElementById('panelToggleLabel');
+                panel.classList.toggle('hidden', isPanelMinimized);
+                label.textContent = isPanelMinimized ? 'SHOW PANEL' : 'MAX PADS';
+                applyOrientationLayout(isHorizontalLayout, false);
+            });
+
+            document.getElementById('btnFullscreen').addEventListener('click', toggleFullscreenMode);
+
+            // Hardware Buttons
+            document.getElementById('btnEditMode').addEventListener('click', () => toggleEditMode());
+            document.getElementById('btnPanicMute').addEventListener('click', stopAllSounds);
+            document.getElementById('btnImportCurrent').addEventListener('click', () => padFileInput.click());
+            document.getElementById('btnDemoBeat').addEventListener('click', toggleDemoGroove);
+
+            document.getElementById('btnPrevPad').addEventListener('click', () => selectPad(selectedPadIndex - 1, true));
+            document.getElementById('btnNextPad').addEventListener('click', () => selectPad(selectedPadIndex + 1, true));
+
+            // Patch Drawer Action Buttons
+            document.getElementById('btnPreviewPad').addEventListener('click', () => triggerPad(selectedPadIndex, 1.0));
+            document.getElementById('btnReplaceWav').addEventListener('click', () => padFileInput.click());
+            document.getElementById('btnRemovePatch').addEventListener('click', () => removePatchFromPad(selectedPadIndex));
+            document.getElementById('btnRestoreDefault').addEventListener('click', () => restoreDefaultSynthPad(selectedPadIndex));
+
+            // Patch Name Input
+            document.getElementById('inputPatchName').addEventListener('input', (e) => {
+                const val = e.target.value.toUpperCase() || `PAD ${selectedPadIndex + 1}`;
+                pads[selectedPadIndex].name = val;
+                document.getElementById('lcdPatchName').textContent = val;
+                const titleEl = document.getElementById(`padTitle-${selectedPadIndex}`);
+                if (titleEl) titleEl.textContent = val;
+            });
+
+            // Per-Pad DSP Sliders
+            document.getElementById('sliderPadGain').addEventListener('input', (e) => {
+                pads[selectedPadIndex].gain = Number(e.target.value) / 100;
+                selectPad(selectedPadIndex, false);
+            });
+
+            document.getElementById('sliderPadPitch').addEventListener('input', (e) => {
+                pads[selectedPadIndex].pitch = Number(e.target.value) / 100;
+                selectPad(selectedPadIndex, true);
+            });
+
+            document.getElementById('sliderReverbMix').addEventListener('input', (e) => {
+                pads[selectedPadIndex].reverbMix = Number(e.target.value) / 100;
+                selectPad(selectedPadIndex, true);
+            });
+
+            document.getElementById('sliderReverbDecay').addEventListener('input', (e) => {
+                pads[selectedPadIndex].reverbDecay = Number(e.target.value) / 10;
+                selectPad(selectedPadIndex, false);
+            });
+
+            document.getElementById('sliderFilterFreq').addEventListener('input', (e) => {
+                pads[selectedPadIndex].filterFreq = Number(e.target.value);
+                selectPad(selectedPadIndex, false);
+            });
+
+            document.getElementById('sliderPadPan').addEventListener('input', (e) => {
+                pads[selectedPadIndex].pan = Number(e.target.value) / 100;
+                selectPad(selectedPadIndex, false);
+            });
+
+            document.getElementById('sliderDelayMix').addEventListener('input', (e) => {
+                pads[selectedPadIndex].delayMix = Number(e.target.value) / 100;
+                selectPad(selectedPadIndex, true);
+            });
+
+            document.getElementById('sliderDelayTime').addEventListener('input', (e) => {
+                pads[selectedPadIndex].delayTime = Number(e.target.value) / 1000;
+                selectPad(selectedPadIndex, false);
+            });
+
+            document.getElementById('sliderDelayFeedback').addEventListener('input', (e) => {
+                pads[selectedPadIndex].delayFeedback = Number(e.target.value) / 100;
+                selectPad(selectedPadIndex, false);
+            });
+
+            // Reset Reverb & Delay quick buttons
+            document.getElementById('btnResetReverb').addEventListener('click', () => {
+                pads[selectedPadIndex].reverbMix = 0;
+                pads[selectedPadIndex].reverbDecay = 1.8;
+                pads[selectedPadIndex].filterFreq = 20000;
+                pads[selectedPadIndex].pan = 0;
+                selectPad(selectedPadIndex, true);
+            });
+
+            document.getElementById('btnResetDelay').addEventListener('click', () => {
+                pads[selectedPadIndex].delayMix = 0;
+                pads[selectedPadIndex].delayTime = 0.28;
+                pads[selectedPadIndex].delayFeedback = 0.35;
+                selectPad(selectedPadIndex, true);
+            });
+
+            // Polyphony vs Cut-Self Mode
+            document.getElementById('btnPolyMode').addEventListener('click', () => {
+                pads[selectedPadIndex].cutSelf = false;
+                selectPad(selectedPadIndex, true);
+            });
+            document.getElementById('btnMonoMode').addEventListener('click', () => {
+                pads[selectedPadIndex].cutSelf = true;
+                selectPad(selectedPadIndex, true);
+            });
+
+            // Simultaneous Keyboard Shortcuts (1-4 / Q-R or 5-8 / A-F)
+            const keyMap = {
+                '1': 0, '2': 1, '3': 2, '4': 3,
+                'q': 4, 'w': 5, 'e': 6, 'r': 7,
+                '5': 4, '6': 5, '7': 6, '8': 7,
+                'a': 4, 's': 5, 'd': 6, 'f': 7
+            };
+            window.addEventListener('keydown', (e) => {
+                if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+                if (e.repeat) return;
+                const k = e.key.toLowerCase();
+                // Escape cancels MIDI Learn
+                if (k === 'escape' && midiLearnMode) { toggleMidiLearnMode(); return; }
+                if (k === 'arrowright' || k === ']') { e.preventDefault(); stepPatch(1); return; }
+                if (k === 'arrowleft' || k === '[') { e.preventDefault(); stepPatch(-1); return; }
+                if (keyMap.hasOwnProperty(k)) {
+                    e.preventDefault();
+                    triggerPad(keyMap[k], 1.0);
+                }
+            });
+
+            window.addEventListener('resize', () => {
+                drawWaveform(pads[selectedPadIndex].audioBuffer, true);
+            });
+
+            // MIDI Learn button
+            document.getElementById('btnMidiLearn').addEventListener('click', () => {
+                if (!midiAccess) {
+                    // Attempt to init MIDI first
+                    initMidi();
+                    setTimeout(() => {
+                        if (midiInputs.length === 0) {
+                            showLcdBanner('NO MIDI DEVICE FOUND — CONNECT NUX PAD');
+                            return;
+                        }
+                        toggleMidiLearnMode();
+                    }, 600);
+                } else {
+                    toggleMidiLearnMode();
+                }
+            });
+
+            // MIDI Channel filter
+            document.getElementById('midiChannelSelect').addEventListener('change', (e) => {
+                midiChannelFilter = parseInt(e.target.value);
+                saveMidiSettings();
+                showLcdBanner(`MIDI CH: ${midiChannelFilter === 0 ? 'ALL' : midiChannelFilter}`);
+            });
+
+            // Reset MIDI note map to defaults
+            document.getElementById('btnResetMidiMap').addEventListener('click', () => {
+                midiNoteMap = { ...DEFAULT_MIDI_NOTE_MAP };
+                renderMidiNoteGrid();
+                saveMidiSettings();
+                showLcdBanner('MIDI MAP RESET TO DEFAULT');
+            });
+
+            // Clear MIDI monitor log
+            document.getElementById('btnClearMidiLog').addEventListener('click', () => {
+                const log = document.getElementById('midiMonitorLog');
+                log.innerHTML = '<span style="color:#475569">— Log cleared. Hit a pad on your NUX hardware... —</span>';
+            });
+
+            // Audio output device selector
+            document.getElementById('audioOutputSelect').addEventListener('change', async (e) => {
+                initAudioEngine(); // ensure context exists
+                await setAudioOutputDevice(e.target.value);
+                updateLatencyDisplay();
+            });
+
+            // Populate output device list (requires HTTPS or localhost for full labels,
+            // but device IDs still work from file://)
+            populateAudioOutputs();
+
+            // Also refresh output list when devices change (plug/unplug)
+            if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+                navigator.mediaDevices.addEventListener('devicechange', populateAudioOutputs);
+            }
+
+            // Create the audio engine early and resume it on the first user gesture.
+            // A context first created by a MIDI event (not a gesture) stays suspended in Chrome.
+            initAudioEngine();
+            const unlock = () => { initAudioEngine(); if (audioCtx.state !== 'running') audioCtx.resume(); };
+            ['pointerdown', 'keydown', 'touchstart', 'click'].forEach(ev =>
+                window.addEventListener(ev, unlock, { capture: true }));
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden && audioCtx && audioCtx.state !== 'running') audioCtx.resume();
+            });
+
+            // Saved MIDI settings, library UI, patch storage, offline support
+            loadMidiSettings();
+            initMidi();
+            wireLibraryUi();
+            initPatchLibrary();
+            if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+                navigator.serviceWorker.register('sw.js').catch(() => {});
+            }
+        };
+    </script>
+</body>
+</html>
