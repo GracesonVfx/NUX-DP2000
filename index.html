@@ -93,6 +93,15 @@
                 0 0 12px rgba(0, 240, 255, 0.25);
         }
 
+        .drum-pad.pad-held-swap {
+            border-color: #ffb800;
+            outline: 2px dashed #ffb800;
+            outline-offset: -3px;
+            box-shadow:
+                inset 0 0 14px rgba(255, 184, 0, 0.22),
+                0 0 14px rgba(255, 184, 0, 0.35);
+        }
+
         .drum-pad.drag-over {
             border-color: #ffb800 !important;
             background: radial-gradient(circle at 50% 50%, #3d3522 0%, #201d15 85%);
@@ -303,6 +312,7 @@
 
     <!-- Hidden File Input for Single or Batch WAV/Audio Upload -->
     <input type="file" id="padFileInput" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a" class="hidden">
+    <input type="file" id="layerFileInput" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a" class="hidden">
     <input type="file" id="batchFileInput" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a" multiple class="hidden">
 
     <!-- MAIN DP-2000 HARDWARE UNIT -->
@@ -330,10 +340,13 @@
                         <option value="">🔊 Default Out</option>
                     </select>
                 </span>
-                <!-- Latency Info -->
+                <!-- Latency Info & Mode Toggle -->
                 <span id="latencyBadge" class="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded bg-black/30 text-slate-400 mono-font text-[11px]" title="Estimated audio output latency">
                     <i class="fa-solid fa-stopwatch"></i> <span id="latencyVal">-- ms</span>
                 </span>
+                <button id="btnLatencyMode" type="button" class="hw-btn px-2 py-1 rounded text-[10px] mono-font flex items-center gap-1" title="Toggle Audio Buffer Mode: Interactive (default) vs Ultra-Low (0ms hint)">
+                    <i class="fa-solid fa-bolt"></i> <span id="latencyModeLabel">LAT: STD</span>
+                </button>
                 <span id="orientationBadge" class="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded bg-black/30 text-slate-300 mono-font text-[11px]">
                     <i class="fa-solid fa-arrows-left-right"></i> 4x2 HORIZONTAL
                 </span>
@@ -368,6 +381,12 @@
                 <button id="btnFullscreen" class="hw-btn px-2.5 py-1.5 rounded text-[11px] flex items-center gap-1.5" title="Toggle Fullscreen Mode (Auto-activated in Horizontal Mode)">
                     <i class="fa-solid fa-expand"></i>
                     <span id="fullscreenLabel">FULLSCREEN</span>
+                </button>
+
+                <!-- Cloud Sync Button -->
+                <button id="btnCloudSync" class="hw-btn px-2.5 py-1.5 rounded text-[11px] flex items-center gap-1.5" title="Cloud Sync: sign in to access and save your patches across devices">
+                    <i class="fa-solid fa-cloud"></i>
+                    <span id="cloudBtnLabel">CLOUD</span>
                 </button>
             </div>
         </header>
@@ -431,6 +450,18 @@
                             <span id="selectedPadBadge" class="mono-font text-xs font-bold text-cyan-400 px-2">PAD 1</span>
                             <button id="btnNextPad" class="hw-btn w-7 h-6 rounded text-xs flex items-center justify-center"><i class="fa-solid fa-chevron-right"></i></button>
                         </div>
+                    </div>
+
+                    <!-- Hold & Swap Pad Sound Controls -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btnHoldPad" type="button" class="hw-btn py-1.5 px-2.5 rounded text-xs flex items-center justify-center gap-1.5" title="Hold selected pad sound, then tap another pad and click SWAP">
+                            <i class="fa-solid fa-hand"></i>
+                            <span id="holdPadLabel">HOLD PAD</span>
+                        </button>
+                        <button id="btnSwapPad" type="button" disabled class="hw-btn py-1.5 px-2.5 rounded text-xs flex items-center justify-center gap-1.5 opacity-45 cursor-not-allowed" title="Hold a pad first, select a target pad, then click SWAP">
+                            <i class="fa-solid fa-right-left"></i>
+                            <span id="swapPadLabel">SWAP</span>
+                        </button>
                     </div>
                 </div>
 
@@ -675,6 +706,34 @@
 
                 </div>
 
+                <!-- SOUND LAYERING PANEL (Multi-Layer Stacking / Velocity Split / Round-Robin) -->
+                <div id="soundLayeringPanel" class="mt-3 bg-black/30 rounded-lg p-3 border border-fuchsia-500/35">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="text-xs font-bold text-fuchsia-300 uppercase tracking-wider flex items-center gap-1.5">
+                                <i class="fa-solid fa-layer-group"></i> Sound Layering
+                            </span>
+                            <span id="layerCountBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-400/30 mono-font font-bold">1 / 4 LAYERS</span>
+                            <span class="text-[10px] text-slate-400 hidden sm:inline">Stack multiple sounds, set delay offsets or velocity splits</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <!-- Layer Trigger Mode -->
+                            <div class="flex rounded overflow-hidden border border-slate-700 text-[10px] mono-font" title="How multiple layers on this pad are triggered">
+                                <button type="button" data-layer-mode="stack" class="layer-mode-btn px-2 py-1 bg-fuchsia-600 text-white font-bold" title="Play all active layers together on every hit">STACK</button>
+                                <button type="button" data-layer-mode="roundrobin" class="layer-mode-btn px-2 py-1 bg-slate-800 text-slate-300 font-bold" title="Cycle through active layers one by one per hit">ALT</button>
+                                <button type="button" data-layer-mode="random" class="layer-mode-btn px-2 py-1 bg-slate-800 text-slate-300 font-bold" title="Pick a random active layer on each hit">RAND</button>
+                            </div>
+                            <button type="button" id="btnAddLayer" class="px-2.5 py-1 rounded bg-fuchsia-600 hover:bg-fuchsia-500 text-white text-xs font-bold flex items-center gap-1 transition">
+                                <i class="fa-solid fa-plus"></i> Add Layer
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="layerListContainer" class="flex flex-col gap-2">
+                        <!-- Dynamically rendered per-pad layer cards -->
+                    </div>
+                </div>
+
                 <!-- MIDI NOTE MAPPING PANEL -->
                 <div id="midiMappingPanel" class="mt-3 bg-black/30 rounded-lg p-3 border border-amber-500/30">
                     <div class="flex items-center justify-between mb-2">
@@ -756,6 +815,7 @@
                 <button id="btnLibZip" class="hw-btn px-2.5 py-1.5 rounded text-[11px] flex items-center gap-1.5" title="Import one or more .zip files (works on phones)"><i class="fa-solid fa-file-zipper"></i> IMPORT ZIP</button>
                 <button id="btnLibFiles" class="hw-btn px-2.5 py-1.5 rounded text-[11px] flex items-center gap-1.5" title="Pick audio files and make them one patch"><i class="fa-solid fa-file-audio"></i> FILES &rarr; PATCH</button>
                 <button id="btnLibExportAll" class="hw-btn px-2.5 py-1.5 rounded text-[11px] flex items-center gap-1.5" title="Download a backup zip of every patch"><i class="fa-solid fa-download"></i> EXPORT ALL</button>
+                <button id="btnLibCloud" class="hw-btn px-2.5 py-1.5 rounded text-[11px] flex items-center gap-1.5" title="Sync patches with your Cloud account"><i class="fa-solid fa-cloud"></i> CLOUD SYNC</button>
             </div>
 
             <div class="px-3 pt-2">
@@ -764,6 +824,89 @@
             <div id="libStatus" class="px-3 py-1 text-[11px] text-amber-300 mono-font min-h-[20px]"></div>
             <div id="libList" class="overflow-y-auto px-3 pb-3 flex flex-col gap-1.5"></div>
             <div id="libStorage" class="px-3 py-2 border-t border-slate-800 text-[10px] text-slate-500 mono-font"></div>
+        </div>
+    </div>
+
+    <!-- CLOUD SYNC PANEL (Supabase Auth + Patch & Sample Sync) -->
+    <div id="cloudOverlay" class="hidden fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center sm:p-4">
+        <div class="bg-[#181b1f] border border-cyan-500/40 rounded-t-2xl sm:rounded-2xl w-full max-w-2xl max-h-[92dvh] flex flex-col shadow-2xl">
+            <div class="flex items-center justify-between px-4 py-3 border-b border-slate-700/80">
+                <div class="min-w-0">
+                    <div class="text-sm font-bold text-cyan-300 mono-font flex items-center gap-2">
+                        <i class="fa-solid fa-cloud"></i> CLOUD SYNC
+                    </div>
+                    <div id="cloudHeaderSub" class="text-[11px] text-slate-400 mono-font truncate">Sync patches &amp; WAV samples across any device</div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button id="btnCloudSettings" class="hw-btn w-9 h-9 rounded-lg flex items-center justify-center" title="Cloud Project Settings (Supabase URL &amp; Key)"><i class="fa-solid fa-gear"></i></button>
+                    <button id="btnCloudClose" class="hw-btn w-9 h-9 rounded-lg flex items-center justify-center" title="Close"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+            </div>
+
+            <!-- Collapsible Supabase Project Settings -->
+            <div id="cloudConfigPanel" class="hidden px-4 py-3 bg-black/40 border-b border-slate-800 flex flex-col gap-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold text-amber-300 uppercase tracking-wider">Supabase Connection</span>
+                    <span id="cloudConfigSourceBadge" class="mono-font text-[10px] text-slate-400"></span>
+                </div>
+                <input id="inputCloudUrl" type="url" placeholder="https://your-project.supabase.co" class="w-full bg-slate-900 border border-slate-700 focus:border-cyan-400 rounded px-2.5 py-1.5 text-xs text-white mono-font outline-none">
+                <input id="inputCloudKey" type="text" placeholder="Supabase Anon / Publishable Key" class="w-full bg-slate-900 border border-slate-700 focus:border-cyan-400 rounded px-2.5 py-1.5 text-xs text-white mono-font outline-none">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-[10px] text-slate-400">Or set <code class="text-cyan-300">SUPABASE_URL</code> &amp; <code class="text-cyan-300">SUPABASE_ANON_KEY</code> in Vercel env vars.</span>
+                    <div class="flex items-center gap-1.5">
+                        <button id="btnCloudConfigClear" type="button" class="px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-[11px] font-semibold">Reset</button>
+                        <button id="btnCloudConfigSave" type="button" class="px-3 py-1 rounded bg-cyan-600 hover:bg-cyan-500 text-white text-[11px] font-bold">Save Connection</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Auth View (Signed Out) -->
+            <div id="cloudAuthView" class="p-4 flex flex-col gap-3 overflow-y-auto">
+                <div class="bg-black/30 rounded-xl p-3.5 border border-white/10 flex flex-col gap-2.5">
+                    <div class="text-xs font-bold text-slate-200">Sign in to access your cloud patches on this device</div>
+                    <input id="cloudEmailInput" type="email" autocomplete="email" placeholder="Email address" class="w-full bg-slate-900 border border-slate-700 focus:border-cyan-400 rounded px-3 py-2 text-sm text-white outline-none">
+                    <input id="cloudPassInput" type="password" autocomplete="current-password" placeholder="Password (min 6 characters)" class="w-full bg-slate-900 border border-slate-700 focus:border-cyan-400 rounded px-3 py-2 text-sm text-white outline-none">
+                    <div class="flex flex-wrap gap-2 pt-1">
+                        <button id="btnCloudSignIn" type="button" class="flex-1 py-2 px-3 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-right-to-bracket"></i> SIGN IN
+                        </button>
+                        <button id="btnCloudSignUp" type="button" class="flex-1 py-2 px-3 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs font-bold flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-user-plus"></i> CREATE ACCOUNT
+                        </button>
+                    </div>
+                </div>
+                <div id="cloudAuthStatus" class="text-[11px] text-amber-300 mono-font min-h-[18px]"></div>
+            </div>
+
+            <!-- Main Cloud Library View (Signed In) -->
+            <div id="cloudMainView" class="hidden flex-1 min-h-0 flex flex-col">
+                <div class="px-4 py-2.5 bg-black/30 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                        <span id="cloudUserEmail" class="mono-font text-xs text-emerald-300 truncate"></span>
+                    </div>
+                    <button id="btnCloudSignOut" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-rose-600/80 text-slate-300 hover:text-white text-[11px] font-semibold">Sign Out</button>
+                </div>
+
+                <div class="p-3 flex flex-wrap gap-2 border-b border-slate-800">
+                    <button id="btnCloudUploadAll" type="button" class="hw-btn px-2.5 py-1.5 rounded text-[11px] flex items-center gap-1.5" title="Upload all local patches and audio files to the cloud"><i class="fa-solid fa-cloud-arrow-up"></i> UPLOAD ALL LOCAL</button>
+                    <button id="btnCloudDownloadAll" type="button" class="hw-btn px-2.5 py-1.5 rounded text-[11px] flex items-center gap-1.5" title="Download all cloud patches to local storage for offline use"><i class="fa-solid fa-cloud-arrow-down"></i> DOWNLOAD ALL CLOUD</button>
+                    <button id="btnCloudRefresh" type="button" class="hw-btn px-2.5 py-1.5 rounded text-[11px] flex items-center gap-1.5" title="Refresh cloud patch list"><i class="fa-solid fa-arrows-rotate"></i> REFRESH</button>
+                </div>
+
+                <div id="cloudStatus" class="px-4 py-1.5 text-[11px] text-amber-300 mono-font min-h-[24px]"></div>
+
+                <div class="overflow-y-auto px-4 pb-4 flex flex-col gap-3">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-cyan-400 mb-1.5">Cloud Patches — Tap any patch to store locally &amp; play</div>
+                        <div id="cloudPatchList" class="flex flex-col gap-1.5"></div>
+                    </div>
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">This Device — Push individual patches to cloud</div>
+                        <div id="cloudLocalList" class="flex flex-col gap-1.5"></div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -776,7 +919,7 @@
         // Users can remap these via MIDI Learn
         // NUX custom note map (read from device MIDI NOTE screen)
         // PAD 1=46, PAD 2=57, PAD 3=48, PAD 4=47, PAD 5=33, PAD 6=37, PAD 7=?, PAD 8=?
-        let midiNoteMap = { 46: 0, 57: 1, 48: 2, 47: 3, 33: 4, 37: 5, 42: 6, 43: 7 };
+        let midiNoteMap = { 46: 0, 57: 1, 48: 2, 47: 3, 33: 4, 37: 5, 38: 6, 36: 7 };
         const DEFAULT_MIDI_NOTE_MAP = { 46: 0, 57: 1, 48: 2, 47: 3, 33: 4, 37: 5, 42: 6, 43: 7 };
         const MIDI_NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
         let midiAccess = null;
@@ -1004,6 +1147,7 @@
         // Persistent DSP effect chains per pad (0..7) so Reverb/Delay tails NEVER cut off
         const padBuses = new Map();
 
+        let voiceUiRaf = 0;
         function updateVoiceCounterUI() {
             const el = document.getElementById('polyVoiceCounter');
             if (el) {
@@ -1011,6 +1155,53 @@
                 el.classList.toggle('text-amber-300', activeTotalVoices > 8);
                 el.classList.toggle('text-cyan-300', activeTotalVoices <= 8);
             }
+        }
+        function scheduleVoiceCounterUI() {
+            if (voiceUiRaf) return;
+            voiceUiRaf = requestAnimationFrame(() => {
+                voiceUiRaf = 0;
+                updateVoiceCounterUI();
+            });
+        }
+
+        let latencyMode = (() => {
+            try { return localStorage.getItem('dp2000.latencyMode') === 'min' ? 'min' : 'interactive'; } catch (e) { return 'interactive'; }
+        })();
+
+        function updateLatencyModeUI() {
+            const btn = document.getElementById('btnLatencyMode');
+            const lbl = document.getElementById('latencyModeLabel');
+            if (lbl) lbl.textContent = latencyMode === 'min' ? 'LAT: ULTRA' : 'LAT: STD';
+            if (btn) btn.classList.toggle('active-glow-cyan', latencyMode === 'min');
+        }
+
+        async function toggleLatencyMode() {
+            latencyMode = latencyMode === 'min' ? 'interactive' : 'min';
+            try { localStorage.setItem('dp2000.latencyMode', latencyMode); } catch (e) {}
+            updateLatencyModeUI();
+
+            if (audioCtx) {
+                stopAllSounds();
+                const oldCtx = audioCtx;
+                audioCtx = null;
+                padBuses.clear();
+                reverbImpulseCache.clear();
+                synthCache.clear();
+                decodeCache.clear();
+                try { await oldCtx.close(); } catch (e) {}
+                initAudioEngine();
+                if (audioOutputDeviceId) await setAudioOutputDevice(audioOutputDeviceId);
+                if (libraryReady && currentPatchId) {
+                    await loadPatch(currentPatchId, { silent: true });
+                } else {
+                    pads.forEach((p, i) => {
+                        if (p.sourceType === 'SYNTH') p.audioBuffer = getSynthBuffer(p.synthType);
+                        ensurePadBus(i);
+                    });
+                }
+                setTimeout(updateLatencyDisplay, 250);
+            }
+            showLcdBanner(latencyMode === 'min' ? 'LATENCY MODE: ULTRA-LOW (0ms HINT)' : 'LATENCY MODE: INTERACTIVE');
         }
 
         let audioOutputDeviceId = ''; // empty = system default
@@ -1070,7 +1261,7 @@
         function initAudioEngine() {
             if (!audioCtx) {
                 const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-                audioCtx = new AudioContextClass({ latencyHint: 'interactive' });
+                audioCtx = new AudioContextClass({ latencyHint: latencyMode === 'min' ? 0 : 'interactive' });
 
                 // Master Limiter/Compressor so simultaneous multi-pad hits never distort or clip
                 // Zero-latency soft limiter (DynamicsCompressor adds ~6ms lookahead delay)
@@ -1129,17 +1320,13 @@
             const padGainNode = audioCtx.createGain();
             padGainNode.gain.setValueAtTime(pad.gain, now);
 
-            // Dry Send -> Master
-            const dryGainNode = audioCtx.createGain();
-            dryGainNode.gain.setValueAtTime(1.0, now);
-
-            // Persistent Per-Pad Convolver Reverb Send
+            // Persistent Per-Pad Convolver Reverb Send (connected only when mix > 0 to save audio-thread CPU)
             const convolverNode = audioCtx.createConvolver();
             convolverNode.buffer = getReverbImpulse(pad.reverbDecay);
             const reverbWetGainNode = audioCtx.createGain();
             reverbWetGainNode.gain.setValueAtTime(pad.reverbMix * 1.35, now);
 
-            // Persistent Per-Pad Stereo Delay / Echo Send
+            // Persistent Per-Pad Stereo Delay / Echo Send (connected only when mix > 0)
             const delayNode = audioCtx.createDelay(2.0);
             delayNode.delayTime.setValueAtTime(pad.delayTime, now);
             const delayFilterNode = audioCtx.createBiquadFilter();
@@ -1150,27 +1337,11 @@
             const delayWetGainNode = audioCtx.createGain();
             delayWetGainNode.gain.setValueAtTime(pad.delayMix, now);
 
-            // Wire persistent chain: Input -> Filter -> Panner -> PadGain
+            // Wire persistent chain: Input -> Filter -> Panner -> PadGain -> Master (dry direct)
             inputNode.connect(filterNode);
             filterNode.connect(pannerNode);
             pannerNode.connect(padGainNode);
-
-            // Dry Path
-            padGainNode.connect(dryGainNode);
-            dryGainNode.connect(masterGainNode);
-
-            // Reverb Path (stays alive across hits so tails ring out naturally)
-            padGainNode.connect(convolverNode);
-            convolverNode.connect(reverbWetGainNode);
-            reverbWetGainNode.connect(masterGainNode);
-
-            // Delay Path (stays alive across hits so echoes never get cut off)
-            padGainNode.connect(delayNode);
-            delayNode.connect(delayFilterNode);
-            delayFilterNode.connect(delayFeedbackGainNode);
-            delayFeedbackGainNode.connect(delayNode);
-            delayNode.connect(delayWetGainNode);
-            delayWetGainNode.connect(masterGainNode);
+            padGainNode.connect(masterGainNode);
 
             const bus = {
                 inputNode,
@@ -1180,10 +1351,33 @@
                 convolverNode,
                 reverbWetGainNode,
                 delayNode,
+                delayFilterNode,
                 delayFeedbackGainNode,
                 delayWetGainNode,
+                reverbConnected: false,
+                delayConnected: false,
+                _revDisconnectTimer: null,
+                _dlyDisconnectTimer: null,
                 currentDecay: pad.reverbDecay
             };
+
+            // Pre-wire feedback loop inside delay chain; only connect padGainNode/master when active
+            delayNode.connect(delayFilterNode);
+            delayFilterNode.connect(delayFeedbackGainNode);
+            delayFeedbackGainNode.connect(delayNode);
+
+            if (pad.reverbMix > 0.001) {
+                padGainNode.connect(convolverNode);
+                convolverNode.connect(reverbWetGainNode);
+                reverbWetGainNode.connect(masterGainNode);
+                bus.reverbConnected = true;
+            }
+            if (pad.delayMix > 0.001) {
+                padGainNode.connect(delayNode);
+                delayNode.connect(delayWetGainNode);
+                delayWetGainNode.connect(masterGainNode);
+                bus.delayConnected = true;
+            }
 
             padBuses.set(padIndex, bus);
             return bus;
@@ -1199,10 +1393,62 @@
             bus.filterNode.frequency.setTargetAtTime(pad.filterFreq, now, 0.015);
             bus.pannerNode.pan.setTargetAtTime(pad.pan, now, 0.015);
             bus.padGainNode.gain.setTargetAtTime(pad.gain, now, 0.015);
-            bus.reverbWetGainNode.gain.setTargetAtTime(pad.reverbMix * 1.35, now, 0.015);
+
+            // Dynamically attach/bypass Reverb send so idle 0% pads don't burn Convolver CPU
+            if (pad.reverbMix > 0.001) {
+                if (bus._revDisconnectTimer) { clearTimeout(bus._revDisconnectTimer); bus._revDisconnectTimer = null; }
+                if (!bus.reverbConnected) {
+                    bus.padGainNode.connect(bus.convolverNode);
+                    bus.convolverNode.connect(bus.reverbWetGainNode);
+                    bus.reverbWetGainNode.connect(masterGainNode);
+                    bus.reverbConnected = true;
+                }
+                bus.reverbWetGainNode.gain.setTargetAtTime(pad.reverbMix * 1.35, now, 0.015);
+            } else if (bus.reverbConnected) {
+                bus.reverbWetGainNode.gain.setTargetAtTime(0, now, 0.012);
+                if (!bus._revDisconnectTimer) {
+                    bus._revDisconnectTimer = setTimeout(() => {
+                        bus._revDisconnectTimer = null;
+                        if (pads[padIndex] && pads[padIndex].reverbMix <= 0.001 && bus.reverbConnected) {
+                            try {
+                                bus.padGainNode.disconnect(bus.convolverNode);
+                                bus.convolverNode.disconnect(bus.reverbWetGainNode);
+                                bus.reverbWetGainNode.disconnect(masterGainNode);
+                            } catch (e) {}
+                            bus.reverbConnected = false;
+                        }
+                    }, 80);
+                }
+            }
+
+            // Dynamically attach/bypass Delay send
             bus.delayNode.delayTime.setTargetAtTime(pad.delayTime, now, 0.02);
             bus.delayFeedbackGainNode.gain.setTargetAtTime(pad.delayFeedback, now, 0.015);
-            bus.delayWetGainNode.gain.setTargetAtTime(pad.delayMix, now, 0.015);
+            if (pad.delayMix > 0.001) {
+                if (bus._dlyDisconnectTimer) { clearTimeout(bus._dlyDisconnectTimer); bus._dlyDisconnectTimer = null; }
+                if (!bus.delayConnected) {
+                    bus.padGainNode.connect(bus.delayNode);
+                    bus.delayNode.connect(bus.delayWetGainNode);
+                    bus.delayWetGainNode.connect(masterGainNode);
+                    bus.delayConnected = true;
+                }
+                bus.delayWetGainNode.gain.setTargetAtTime(pad.delayMix, now, 0.015);
+            } else if (bus.delayConnected) {
+                bus.delayWetGainNode.gain.setTargetAtTime(0, now, 0.012);
+                if (!bus._dlyDisconnectTimer) {
+                    bus._dlyDisconnectTimer = setTimeout(() => {
+                        bus._dlyDisconnectTimer = null;
+                        if (pads[padIndex] && pads[padIndex].delayMix <= 0.001 && bus.delayConnected) {
+                            try {
+                                bus.padGainNode.disconnect(bus.delayNode);
+                                bus.delayNode.disconnect(bus.delayWetGainNode);
+                                bus.delayWetGainNode.disconnect(masterGainNode);
+                            } catch (e) {}
+                            bus.delayConnected = false;
+                        }
+                    }, 80);
+                }
+            }
 
             if (Math.abs(bus.currentDecay - pad.reverbDecay) > 0.05) {
                 bus.convolverNode.buffer = getReverbImpulse(pad.reverbDecay);
@@ -1318,6 +1564,29 @@
             { id: 7, key: 'R', name: 'CRASH CYMBAL',   synthType: 'crash',     reverbMix: 14, delayMix: 0, pitch: 1.0 }
         ];
 
+        const MAX_LAYERS_PER_PAD = 4; // Layer 1 (main) + up to 3 extra layers
+        const padLayerCycle = new Map(); // Runtime round-robin cursor per pad
+
+        function createEmptyLayer(overrides = {}) {
+            return {
+                id: uid(),
+                name: 'EMPTY LAYER',
+                sourceType: 'EMPTY', // 'SYNTH' | 'WAV' | 'EMPTY'
+                synthType: 'clap',
+                sampleId: null,
+                fileName: 'Drop WAV or pick source',
+                audioBuffer: null,
+                gain: 1.0,      // 0.0 to 1.5
+                pitch: 1.0,     // 0.5 to 2.0
+                pan: 0,         // -1.0 to 1.0
+                offsetMs: 0,    // 0 to 150 ms
+                velMin: 0,      // 0 to 127
+                velMax: 127,    // 0 to 127
+                muted: false,
+                ...overrides
+            };
+        }
+
         const pads = DEFAULT_PAD_SPECS.map(spec => ({
             id: spec.id,
             keyBinding: spec.key,
@@ -1336,111 +1605,225 @@
             delayMix: spec.delayMix / 100,   // 0.0 to 1.0  — all zero by default
             delayTime: 0.12,     // 0.04s to 0.90s — short 120ms default
             delayFeedback: 0.15, // 0.0 to 0.85   — minimal repeats
-            cutSelf: false       // Default FALSE = Full Polyphonic Overlap (playing patches never cuts off previous hits)
+            cutSelf: false,      // Default FALSE = Full Polyphonic Overlap (playing patches never cuts off previous hits)
+            // Sound Layering Properties (Layer 1 extras + Layers 2..4)
+            layerMode: 'stack',  // 'stack' | 'roundrobin' | 'random'
+            l1Gain: 1.0,
+            l1Muted: false,
+            l1OffsetMs: 0,
+            l1VelMin: 0,
+            l1VelMax: 127,
+            layers: []
         }));
 
         let selectedPadIndex = 0;
+        let heldSwapPadIndex = null;
         let editModeActive = false;
         let isHorizontalLayout = true; // true = 4x2, false = 2x4
         let isPanelMinimized = false;
         let demoInterval = null;
+        let pendingLayerUpload = null; // { padIndex, layerIndex }
 
         /********************************************************************
          * 3. TRIGGER PAD & TRUE MULTI-VOICE POLYPHONIC ROUTING
          ********************************************************************/
-        function triggerPad(padIndex, velocity = 1.0) {
-            initAudioEngine();
-            const pad = pads[padIndex];
-            if (!pad) return;
+        function resolveLayerBuffer(obj) {
+            if (!obj || obj.sourceType === 'EMPTY') return null;
+            if (!obj.audioBuffer && obj.sourceType === 'SYNTH') {
+                obj.audioBuffer = getSynthBuffer(obj.synthType || 'kick');
+            }
+            return obj.audioBuffer || null;
+        }
 
-            // UI work is deferred so it never delays the sound
-            requestAnimationFrame(() => {
-                selectPad(padIndex, false);
-                flashPadVisual(padIndex);
-            });
-
-            // If patch was removed/cleared, show status on LCD and return
-            if (pad.sourceType === 'EMPTY') {
-                showLcdBanner(`PAD ${padIndex + 1} IS EMPTY — IMPORT WAV OR RESTORE`);
+        function killPadVoice(voiceObj, voiceSet, now, immediate = false) {
+            if (!voiceObj || voiceObj.ended) return;
+            const willStopBeforeStart = (now + 0.009) < voiceObj.startTime;
+            if (immediate || willStopBeforeStart) {
+                voiceObj.ended = true;
+                if (voiceSet) voiceSet.delete(voiceObj);
+                activeTotalVoices = Math.max(0, activeTotalVoices - 1);
+                try {
+                    voiceObj.voiceGain.gain.cancelScheduledValues(now);
+                    voiceObj.voiceGain.gain.setValueAtTime(0, now);
+                    voiceObj.source.stop(0);
+                } catch (e) {}
+                try {
+                    voiceObj.source.disconnect();
+                    voiceObj.voiceGain.disconnect();
+                    if (voiceObj.panNode) voiceObj.panNode.disconnect();
+                } catch (e) {}
                 return;
             }
+            try {
+                voiceObj.voiceGain.gain.cancelScheduledValues(now);
+                voiceObj.voiceGain.gain.setValueAtTime(voiceObj.voiceGain.gain.value, now);
+                voiceObj.voiceGain.gain.linearRampToValueAtTime(0.0001, now + 0.008);
+                voiceObj.source.stop(now + 0.009);
+            } catch (e) {}
+        }
 
-            // Lazy-build factory synth buffer if not yet created
-            if (!pad.audioBuffer && pad.sourceType === 'SYNTH') {
-                pad.audioBuffer = createFactoryDrumBuffer(pad.synthType);
-                drawWaveform(pad.audioBuffer);
-            }
-
-            if (!pad.audioBuffer) return;
-
-            const now = audioCtx.currentTime;
-            const bus = ensurePadBus(padIndex);
-            // DSP params are synced whenever a control changes (selectPad / sliders), not per hit
-
-            // Optional "Cut Self" mode: smoothly micro-fade ONLY this pad's previous dry voice over 8ms
-            // (Other pads 1..8 are 100% independent and NEVER touched)
-            if (pad.cutSelf && activePadVoices.has(padIndex)) {
-                const prevVoices = activePadVoices.get(padIndex);
-                prevVoices.forEach(voiceObj => {
-                    try {
-                        voiceObj.voiceGain.gain.cancelScheduledValues(now);
-                        voiceObj.voiceGain.gain.setValueAtTime(voiceObj.voiceGain.gain.value, now);
-                        voiceObj.voiceGain.gain.linearRampToValueAtTime(0.0001, now + 0.008);
-                        voiceObj.source.stop(now + 0.009);
-                    } catch (e) {}
-                });
-                prevVoices.clear();
-            }
-
-            // Spawn a fresh independent polyphonic voice connected to this pad's persistent DSP bus
+        function spawnPadVoice(padIndex, bus, buffer, gainVal, pitchVal, panVal, offsetMs, now) {
+            const startTime = now + Math.max(0, (offsetMs || 0) / 1000);
             const source = audioCtx.createBufferSource();
-            source.buffer = pad.audioBuffer;
-            source.playbackRate.setValueAtTime(pad.pitch, now);
+            source.buffer = buffer;
+            source.playbackRate.setValueAtTime(Math.max(0.25, Math.min(4.0, pitchVal || 1.0)), now);
 
             const voiceGain = audioCtx.createGain();
-            voiceGain.gain.setValueAtTime(velocity, now);
+            voiceGain.gain.setValueAtTime(Math.max(0, gainVal), now);
 
+            let panNode = null;
             source.connect(voiceGain);
-            voiceGain.connect(bus.inputNode);
+            if (panVal && Math.abs(panVal) > 0.01) {
+                panNode = audioCtx.createStereoPanner();
+                panNode.pan.setValueAtTime(Math.max(-1, Math.min(1, panVal)), now);
+                voiceGain.connect(panNode);
+                panNode.connect(bus.inputNode);
+            } else {
+                voiceGain.connect(bus.inputNode);
+            }
 
             if (!activePadVoices.has(padIndex)) {
                 activePadVoices.set(padIndex, new Set());
             }
             const voiceSet = activePadVoices.get(padIndex);
-            const voiceRecord = { source, voiceGain };
+            const voiceRecord = { source, voiceGain, panNode, startTime, ended: false };
             voiceSet.add(voiceRecord);
 
             activeTotalVoices++;
-            updateVoiceCounterUI();
 
             source.onended = () => {
-                if (voiceSet.has(voiceRecord)) {
-                    voiceSet.delete(voiceRecord);
-                }
+                if (voiceRecord.ended) return;
+                voiceRecord.ended = true;
+                voiceSet.delete(voiceRecord);
                 activeTotalVoices = Math.max(0, activeTotalVoices - 1);
-                updateVoiceCounterUI();
+                scheduleVoiceCounterUI();
                 try {
                     source.disconnect();
                     voiceGain.disconnect();
+                    if (panNode) panNode.disconnect();
                 } catch (e) {}
             };
 
-            source.start(now);
+            source.start(startTime);
+            scheduleVoiceCounterUI();
+        }
+
+        function getPlayableLayerDescriptors(pad) {
+            const list = [];
+            // Layer 1 (Main)
+            if (!pad.l1Muted && pad.sourceType !== 'EMPTY') {
+                const buf = resolveLayerBuffer(pad);
+                if (buf) {
+                    list.push({
+                        buffer: buf,
+                        gain: pad.l1Gain ?? 1.0,
+                        pitch: pad.pitch,
+                        pan: 0,
+                        offsetMs: pad.l1OffsetMs || 0,
+                        velMin: pad.l1VelMin ?? 0,
+                        velMax: pad.l1VelMax ?? 127
+                    });
+                }
+            }
+            // Extra Layers (L2..L4)
+            if (Array.isArray(pad.layers)) {
+                for (const l of pad.layers) {
+                    if (!l || l.muted || l.sourceType === 'EMPTY') continue;
+                    const buf = resolveLayerBuffer(l);
+                    if (buf) {
+                        list.push({
+                            buffer: buf,
+                            gain: l.gain ?? 1.0,
+                            pitch: l.pitch ?? 1.0,
+                            pan: l.pan ?? 0,
+                            offsetMs: l.offsetMs || 0,
+                            velMin: l.velMin ?? 0,
+                            velMax: l.velMax ?? 127
+                        });
+                    }
+                }
+            }
+            return list;
+        }
+
+        function triggerPad(padIndex, velocity = 1.0) {
+            initAudioEngine();
+            const pad = pads[padIndex];
+            if (!pad) return;
+
+            // UI work is deferred so it never delays the sound; skip selectPad when hitting the already-selected pad
+            requestAnimationFrame(() => {
+                if (padIndex !== selectedPadIndex) {
+                    selectPad(padIndex, false, false, true);
+                }
+                flashPadVisual(padIndex);
+            });
+
+            const playable = getPlayableLayerDescriptors(pad);
+            if (playable.length === 0) {
+                const hasAnyConfigured = pad.sourceType !== 'EMPTY' || (pad.layers && pad.layers.some(l => l.sourceType !== 'EMPTY'));
+                showLcdBanner(hasAnyConfigured
+                    ? `PAD ${padIndex + 1} LAYERS MUTED`
+                    : `PAD ${padIndex + 1} IS EMPTY — IMPORT WAV OR RESTORE`);
+                return;
+            }
+
+            const midiVel = Math.round(Math.max(0, Math.min(1, velocity)) * 127);
+            const matching = playable.filter(d => midiVel >= d.velMin && midiVel <= d.velMax);
+            if (matching.length === 0) return;
+
+            let toPlay = matching;
+            if (pad.layerMode === 'roundrobin' && matching.length > 1) {
+                const cursor = (padLayerCycle.get(padIndex) || 0) % matching.length;
+                padLayerCycle.set(padIndex, cursor + 1);
+                toPlay = [matching[cursor]];
+            } else if (pad.layerMode === 'random' && matching.length > 1) {
+                toPlay = [matching[Math.floor(Math.random() * matching.length)]];
+            }
+
+            const now = audioCtx.currentTime;
+            const bus = ensurePadBus(padIndex);
+
+            // Optional "Cut Self" mode: smoothly micro-fade ONLY this pad's previous voices over 8ms
+            if (pad.cutSelf && activePadVoices.has(padIndex)) {
+                const prevVoices = activePadVoices.get(padIndex);
+                [...prevVoices].forEach(voiceObj => killPadVoice(voiceObj, prevVoices, now, false));
+                prevVoices.clear();
+            }
+
+            // Spawn an independent polyphonic voice for each triggered layer
+            for (const d of toPlay) {
+                spawnPadVoice(padIndex, bus, d.buffer, velocity * d.gain, d.pitch, d.pan, d.offsetMs, now);
+            }
+
             if (!triggerPad._latTimer) {
                 triggerPad._latTimer = setTimeout(() => { triggerPad._latTimer = null; updateLatencyDisplay(); }, 500);
             }
         }
 
+        function previewSingleLayer(padIndex, layerIndex) {
+            initAudioEngine();
+            const pad = pads[padIndex];
+            if (!pad) return;
+            const bus = ensurePadBus(padIndex);
+            const now = audioCtx.currentTime;
+            if (layerIndex < 0) {
+                const buf = resolveLayerBuffer(pad);
+                if (!buf) { showLcdBanner('LAYER 1 IS EMPTY'); return; }
+                spawnPadVoice(padIndex, bus, buf, pad.l1Gain ?? 1.0, pad.pitch, 0, 0, now);
+            } else {
+                const layer = pad.layers && pad.layers[layerIndex];
+                const buf = resolveLayerBuffer(layer);
+                if (!buf) { showLcdBanner(`LAYER ${layerIndex + 2} IS EMPTY`); return; }
+                spawnPadVoice(padIndex, bus, buf, layer.gain ?? 1.0, layer.pitch ?? 1.0, layer.pan ?? 0, 0, now);
+            }
+            flashPadVisual(padIndex);
+        }
+
         function stopAllSounds() {
             const now = audioCtx ? audioCtx.currentTime : 0;
             activePadVoices.forEach(voiceSet => {
-                voiceSet.forEach(voiceObj => {
-                    try {
-                        voiceObj.voiceGain.gain.cancelScheduledValues(now);
-                        voiceObj.voiceGain.gain.setValueAtTime(0, now);
-                        voiceObj.source.stop(now);
-                    } catch (e) {}
-                });
+                [...voiceSet].forEach(voiceObj => killPadVoice(voiceObj, voiceSet, now, true));
                 voiceSet.clear();
             });
             activePadVoices.clear();
@@ -1450,10 +1833,14 @@
             // Rebuild pad buses to flush any lingering delay feedback or reverb tails
             if (audioCtx) {
                 padBuses.forEach(bus => {
+                    if (bus._revDisconnectTimer) clearTimeout(bus._revDisconnectTimer);
+                    if (bus._dlyDisconnectTimer) clearTimeout(bus._dlyDisconnectTimer);
                     try {
                         bus.inputNode.disconnect();
                         bus.padGainNode.disconnect();
+                        bus.convolverNode.disconnect();
                         bus.reverbWetGainNode.disconnect();
+                        bus.delayNode.disconnect();
                         bus.delayWetGainNode.disconnect();
                     } catch (e) {}
                 });
@@ -1480,18 +1867,28 @@
                 const padEl = document.createElement('div');
                 padEl.id = `drumPad-${idx}`;
                 padEl.dataset.padIndex = idx;
-                padEl.className = `drum-pad rounded-xl p-3 sm:p-4 flex flex-col justify-between cursor-pointer select-none ${idx === selectedPadIndex && editModeActive ? 'pad-selected-edit' : ''}`;
+                padEl.className = `drum-pad rounded-xl p-3 sm:p-4 flex flex-col justify-between cursor-pointer select-none ${idx === selectedPadIndex && editModeActive ? 'pad-selected-edit' : ''} ${idx === heldSwapPadIndex ? 'pad-held-swap' : ''}`;
 
-                // Determine active FX badges
+                // Determine active FX & layer badges
                 const hasRev = pad.reverbMix > 0.02;
                 const hasDly = pad.delayMix > 0.02;
-                const isCustomWav = pad.sourceType === 'WAV';
-                const isEmpty = pad.sourceType === 'EMPTY';
+                const extraLayers = Array.isArray(pad.layers) ? pad.layers : [];
+                const activeExtraCount = extraLayers.filter(l => !l.muted && l.sourceType !== 'EMPTY').length;
+                const totalLayers = (pad.sourceType !== 'EMPTY' ? 1 : 0) + activeExtraCount;
+                const hasLayers = extraLayers.length > 0;
+                const isCustomWav = pad.sourceType === 'WAV' || extraLayers.some(l => l.sourceType === 'WAV');
+                const isEmpty = pad.sourceType === 'EMPTY' && activeExtraCount === 0;
+                const modeShort = pad.layerMode === 'roundrobin' ? 'ALT' : (pad.layerMode === 'random' ? 'RND' : 'LYR');
+                const extraNames = extraLayers.filter(l => l.sourceType !== 'EMPTY').map(l => l.name).join(' + ');
+                const bottomLabel = isEmpty
+                    ? 'Drop WAV here'
+                    : (pad.sourceType === 'WAV' ? pad.fileName : (pad.sourceType === 'SYNTH' ? 'Internal Synth' : 'Layer Only'))
+                        + (extraNames ? ` + ${extraNames}` : '');
 
                 padEl.innerHTML = `
                     <!-- Pad Top Row: Pad Number, Key Shortcut & Quick Edit Button -->
                     <div class="flex items-center justify-between w-full z-10">
-                        <div class="flex items-center gap-1.5 pointer-events-none">
+                        <div class="flex items-center gap-1.5 pointer-events-none flex-wrap">
                             <span class="mono-font text-xs sm:text-sm font-extrabold px-1.5 py-0.5 rounded bg-black/50 text-slate-300 border border-white/10">
                                 ${idx + 1}
                             </span>
@@ -1501,12 +1898,14 @@
                             <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-400/25 mono-font">
                                 ${pad.cutSelf ? 'CUT' : 'POLY'}
                             </span>
-                            ${isCustomWav ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 mono-font">WAV</span>` : ''}
+                            ${pad.sourceType === 'WAV' ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 mono-font">WAV</span>` : ''}
                             ${isEmpty ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-400/30 mono-font">EMPTY</span>` : ''}
+                            ${hasLayers ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-400/35 mono-font">${modeShort} &times;${Math.max(totalLayers, 1 + extraLayers.length)}</span>` : ''}
+                            ${idx === heldSwapPadIndex ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-300 border border-amber-400/50 mono-font">HELD</span>` : ''}
                         </div>
 
                         <!-- Quick Pad Edit / Upload Trigger Button -->
-                        <button type="button" data-edit-pad="${idx}" class="pad-edit-btn w-7 h-7 rounded-lg bg-black/40 hover:bg-cyan-500/30 text-slate-400 hover:text-cyan-300 border border-white/10 flex items-center justify-center text-xs transition" title="Edit or replace the sample on Pad ${idx + 1}">
+                        <button type="button" data-edit-pad="${idx}" class="pad-edit-btn w-7 h-7 rounded-lg bg-black/40 hover:bg-cyan-500/30 text-slate-400 hover:text-cyan-300 border border-white/10 flex items-center justify-center text-xs transition shrink-0" title="Edit or replace the sample on Pad ${idx + 1}">
                             <i class="fa-solid fa-pen-to-square"></i>
                         </button>
                     </div>
@@ -1514,7 +1913,7 @@
                     <!-- Pad Center: Subtle Patch Name & Active FX Pills -->
                     <div class="my-auto py-1 flex flex-col items-start pointer-events-none">
                         <div id="padTitle-${idx}" class="text-xs sm:text-sm font-bold tracking-wide ${isEmpty ? 'text-slate-600 italic' : 'text-slate-200/90'} uppercase truncate max-w-full">
-                            ${pad.name}
+                            ${esc(pad.name)}
                         </div>
                         <div class="flex flex-wrap items-center gap-1 mt-1">
                             ${hasRev ? `<span class="text-[9px] mono-font px-1.5 py-0.2 rounded bg-cyan-500/15 text-cyan-300/90">REV ${Math.round(pad.reverbMix*100)}%</span>` : ''}
@@ -1526,7 +1925,7 @@
                     <!-- Pad Bottom Row: NUX DP-2000 Authentic Bottom-Right Corner LED Indicator -->
                     <div class="flex items-center justify-between w-full pointer-events-none">
                         <span class="text-[10px] mono-font text-slate-500 truncate max-w-[75%]">
-                            ${isCustomWav ? pad.fileName : (isEmpty ? 'Drop WAV here' : 'Internal Synth')}
+                            ${esc(bottomLabel)}
                         </span>
                         <div id="padLed-${idx}" class="pad-led ${idx === selectedPadIndex ? 'led-selected' : (isCustomWav ? 'led-custom' : '')}"></div>
                     </div>
@@ -1589,30 +1988,31 @@
             if (!editModeActive) {
                 toggleEditMode(true);
             }
-            selectPad(padIndex, true);
-            // If user clicked the corner edit icon while already in edit mode, open WAV file picker directly
+            selectPad(padIndex, true, true);
             showLcdBanner(`EDITING PAD ${padIndex + 1}`);
         }
 
         /********************************************************************
-         * 5. WAV / AUDIO FILE IMPORT, REPLACE & REMOVE WORKFLOW
+         * 5. WAV / AUDIO FILE IMPORT, REPLACE, LAYERING & REMOVE WORKFLOW
          ********************************************************************/
+        async function decodeAndStoreAudioFile(file) {
+            initAudioEngine();
+            const arrayBuffer = await file.arrayBuffer();
+            const keepCopy = arrayBuffer.slice(0);   // decodeAudioData consumes its buffer
+            const decodedBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+            let newSampleId = null;
+            if (libraryReady) {
+                newSampleId = await addSample(file.name, keepCopy);
+                decodeCache.set(newSampleId, decodedBuffer);
+            }
+            return { decodedBuffer, newSampleId };
+        }
+
         async function loadAudioFileIntoPad(padIndex, file, preview = true) {
             if (!file) return;
-            initAudioEngine();
-
             showLcdBanner(`LOADING ${file.name.toUpperCase()}...`);
-
             try {
-                const arrayBuffer = await file.arrayBuffer();
-                const keepCopy = arrayBuffer.slice(0);   // decodeAudioData consumes its buffer
-                const decodedBuffer = await audioCtx.decodeAudioData(arrayBuffer);
-                let newSampleId = null;
-                if (libraryReady) {
-                    newSampleId = await addSample(file.name, keepCopy);
-                    decodeCache.set(newSampleId, decodedBuffer);
-                }
-
+                const { decodedBuffer, newSampleId } = await decodeAndStoreAudioFile(file);
                 const cleanName = file.name.replace(/\.[^/.]+$/, '').substring(0, 18).toUpperCase();
                 const pad = pads[padIndex];
                 pad.audioBuffer = decodedBuffer;
@@ -1622,8 +2022,7 @@
                 pad.fileName = file.name;
                 pad.name = cleanName || `SAMPLE ${padIndex + 1}`;
 
-                selectPad(padIndex, true);
-                renderPads();
+                selectPad(padIndex, true, true);
                 if (preview) triggerPad(padIndex, 1.0);
                 showLcdBanner(`LOADED WAV -> PAD ${padIndex + 1}`);
             } catch (err) {
@@ -1632,16 +2031,116 @@
             }
         }
 
+        async function loadAudioFileIntoLayer(padIndex, layerIndex, file, preview = true) {
+            if (!file) return;
+            const pad = pads[padIndex];
+            if (!pad || !pad.layers || !pad.layers[layerIndex]) return;
+            showLcdBanner(`LOADING ${file.name.toUpperCase()}...`);
+            try {
+                const { decodedBuffer, newSampleId } = await decodeAndStoreAudioFile(file);
+                const layer = pad.layers[layerIndex];
+                const cleanName = file.name.replace(/\.[^/.]+$/, '').substring(0, 18).toUpperCase();
+                layer.audioBuffer = decodedBuffer;
+                layer.sourceType = 'WAV';
+                layer.sampleId = newSampleId;
+                if (newSampleId) scheduleGc();
+                layer.fileName = file.name;
+                layer.name = cleanName || `LAYER ${layerIndex + 2}`;
+
+                selectPad(padIndex, true, true);
+                if (preview) previewSingleLayer(padIndex, layerIndex);
+                showLcdBanner(`LOADED -> PAD ${padIndex + 1} L${layerIndex + 2}`);
+            } catch (err) {
+                console.error('Audio decode error:', err);
+                showLcdBanner('UNSUPPORTED AUDIO FILE FORMAT');
+            }
+        }
+
+        function addLayerToPad(padIndex) {
+            const pad = pads[padIndex];
+            if (!pad) return;
+            if (!Array.isArray(pad.layers)) pad.layers = [];
+            if (pad.layers.length >= MAX_LAYERS_PER_PAD - 1) {
+                showLcdBanner(`MAX ${MAX_LAYERS_PER_PAD} LAYERS PER PAD`);
+                return;
+            }
+            const layer = createEmptyLayer();
+            pad.layers.push(layer);
+            selectPad(padIndex, true, true);
+            showLcdBanner(`ADDED LAYER ${pad.layers.length + 1} TO PAD ${padIndex + 1}`);
+        }
+
+        function removeLayerFromPad(padIndex, layerIndex) {
+            const pad = pads[padIndex];
+            if (!pad || !Array.isArray(pad.layers) || !pad.layers[layerIndex]) return;
+            pad.layers.splice(layerIndex, 1);
+            scheduleGc();
+            selectPad(padIndex, true, true);
+            showLcdBanner(`REMOVED LAYER ${layerIndex + 2}`);
+        }
+
+        function applyQuickSourceToLayer(padIndex, layerIndex, value) {
+            if (!value) return;
+            initAudioEngine();
+            const pad = pads[padIndex];
+            if (!pad) return;
+            const target = layerIndex < 0 ? pad : (pad.layers && pad.layers[layerIndex]);
+            if (!target) return;
+
+            if (value === 'clear') {
+                target.audioBuffer = null;
+                target.sourceType = 'EMPTY';
+                target.sampleId = null;
+                target.fileName = layerIndex < 0 ? 'No Sample' : 'Drop WAV or pick source';
+                target.name = layerIndex < 0 ? 'EMPTY PAD' : 'EMPTY LAYER';
+                scheduleGc();
+            } else if (value.startsWith('synth:')) {
+                const synthType = value.slice(6);
+                const spec = DEFAULT_PAD_SPECS.find(s => s.synthType === synthType);
+                target.sourceType = 'SYNTH';
+                target.synthType = synthType;
+                target.sampleId = null;
+                target.fileName = 'Factory Synth';
+                target.name = spec ? spec.name : synthType.toUpperCase();
+                target.audioBuffer = getSynthBuffer(synthType);
+                scheduleGc();
+            } else if (value.startsWith('pad:')) {
+                const srcIdx = parseInt(value.slice(4), 10);
+                const src = pads[srcIdx];
+                if (!src || src.sourceType === 'EMPTY') {
+                    showLcdBanner(`PAD ${srcIdx + 1} IS EMPTY`);
+                    return;
+                }
+                target.sourceType = src.sourceType;
+                target.synthType = src.synthType;
+                target.sampleId = src.sampleId || null;
+                target.fileName = src.fileName;
+                target.name = src.name;
+                target.audioBuffer = resolveLayerBuffer(src);
+                scheduleGc();
+            }
+
+            selectPad(padIndex, true, true);
+            if (target.sourceType !== 'EMPTY') previewSingleLayer(padIndex, layerIndex);
+        }
+
         function removePatchFromPad(padIndex) {
             const pad = pads[padIndex];
             pad.audioBuffer = null;
             pad.sourceType = 'EMPTY';
             pad.sampleId = null;
+            pad.layers = [];
+            pad.l1Muted = false;
+            pad.l1Gain = 1.0;
+            pad.l1OffsetMs = 0;
+            pad.l1VelMin = 0;
+            pad.l1VelMax = 127;
+            pad.layerMode = 'stack';
             scheduleGc();
             pad.fileName = 'No Sample';
             pad.name = 'EMPTY PAD';
             renderPads();
-            selectPad(padIndex, true);
+            selectPad(padIndex, true, true);
             showLcdBanner(`PAD ${padIndex + 1} CLEARED`);
         }
 
@@ -1653,6 +2152,13 @@
             pad.synthType = spec.synthType;
             pad.sourceType = 'SYNTH';
             pad.sampleId = null;
+            pad.layers = [];
+            pad.l1Muted = false;
+            pad.l1Gain = 1.0;
+            pad.l1OffsetMs = 0;
+            pad.l1VelMin = 0;
+            pad.l1VelMax = 127;
+            pad.layerMode = 'stack';
             scheduleGc();
             pad.fileName = 'Factory Synth';
             pad.audioBuffer = createFactoryDrumBuffer(spec.synthType);
@@ -1669,7 +2175,7 @@
 
             syncPadBusParams(padIndex);
             renderPads();
-            selectPad(padIndex, true);
+            selectPad(padIndex, true, true);
             triggerPad(padIndex, 1.0);
             showLcdBanner(`PAD ${padIndex + 1} FACTORY RESTORED`);
         }
@@ -1677,7 +2183,219 @@
         /********************************************************************
          * 6. LCD DISPLAY, WAVEFORM RENDERER & EDIT DRAWER SYNC
          ********************************************************************/
-        function selectPad(padIndex, updateFullGrid = false) {
+        function buildSourceSelectOptions(excludePadIndex) {
+            let html = '<option value="">Set source...</option><optgroup label="Factory Synth">';
+            DEFAULT_PAD_SPECS.forEach(s => {
+                html += `<option value="synth:${s.synthType}">${esc(s.name)}</option>`;
+            });
+            html += '</optgroup><optgroup label="Copy from Pad">';
+            pads.forEach((p, idx) => {
+                if (idx === excludePadIndex) return;
+                html += `<option value="pad:${idx}">Pad ${idx + 1}: ${esc(p.name)}</option>`;
+            });
+            html += '</optgroup><option value="clear">Clear Layer</option>';
+            return html;
+        }
+
+        function renderLayeringPanel(padIndex) {
+            const pad = pads[padIndex];
+            const container = document.getElementById('layerListContainer');
+            const badge = document.getElementById('layerCountBadge');
+            const addBtn = document.getElementById('btnAddLayer');
+            if (!pad || !container) return;
+
+            const extraLayers = Array.isArray(pad.layers) ? pad.layers : [];
+            const totalCount = 1 + extraLayers.length;
+            if (badge) badge.textContent = `${totalCount} / ${MAX_LAYERS_PER_PAD} LAYER${totalCount > 1 ? 'S' : ''}`;
+            if (addBtn) {
+                const atMax = totalCount >= MAX_LAYERS_PER_PAD;
+                addBtn.disabled = atMax;
+                addBtn.classList.toggle('opacity-40', atMax);
+                addBtn.classList.toggle('cursor-not-allowed', atMax);
+            }
+
+            document.querySelectorAll('.layer-mode-btn').forEach(btn => {
+                const active = btn.dataset.layerMode === (pad.layerMode || 'stack');
+                btn.className = active
+                    ? 'layer-mode-btn px-2 py-1 bg-fuchsia-600 text-white font-bold'
+                    : 'layer-mode-btn px-2 py-1 bg-slate-800 text-slate-300 font-bold hover:text-white';
+            });
+
+            const srcOptions = buildSourceSelectOptions(padIndex);
+            container.innerHTML = '';
+
+            // Layer 1 (Main) Card
+            const l1Card = document.createElement('div');
+            l1Card.className = `rounded-lg p-2.5 border ${pad.l1Muted ? 'border-slate-700/60 bg-slate-900/40 opacity-70' : 'border-cyan-500/30 bg-slate-900/70'} flex flex-col gap-2`;
+            const l1SrcBadge = pad.sourceType === 'WAV'
+                ? 'bg-amber-500/20 text-amber-300 border-amber-400/30'
+                : (pad.sourceType === 'SYNTH' ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/30' : 'bg-rose-500/20 text-rose-300 border-rose-400/30');
+            l1Card.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <span class="mono-font text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-cyan-500/25 text-cyan-300 border border-cyan-400/40 shrink-0">L1 MAIN</span>
+                        <span class="mono-font text-[9px] font-bold px-1.5 py-0.5 rounded border ${l1SrcBadge} shrink-0">${pad.sourceType}</span>
+                        <span class="text-xs font-semibold text-white truncate max-w-[160px] sm:max-w-[220px]">${esc(pad.sourceType === 'WAV' ? pad.fileName : pad.name)}</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <button type="button" data-l-act="preview" data-layer="-1" class="px-2 py-1 rounded bg-slate-800 hover:bg-cyan-600 text-cyan-300 hover:text-white text-[10px] font-bold" title="Preview Layer 1"><i class="fa-solid fa-play"></i></button>
+                        <button type="button" data-l-act="mute" data-layer="-1" class="px-2 py-1 rounded text-[10px] font-bold mono-font ${pad.l1Muted ? 'bg-rose-600 text-white' : 'bg-slate-800 text-slate-300 hover:text-white'}" title="Mute/Unmute Layer 1">M</button>
+                        <button type="button" data-l-act="wav" data-layer="-1" class="px-2 py-1 rounded bg-amber-500/90 hover:bg-amber-400 text-slate-950 text-[10px] font-bold" title="Load WAV into Layer 1">WAV</button>
+                        <select data-l-act="source" data-layer="-1" class="bg-slate-950 border border-slate-700 text-slate-200 text-[10px] rounded px-1.5 py-1 outline-none focus:border-cyan-400 max-w-[130px]">${srcOptions}</select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-center text-[10px]">
+                    <div class="flex flex-col gap-0.5">
+                        <div class="flex justify-between"><span class="text-slate-400">L1 Mix</span><span id="lValMix--1" class="mono-font text-cyan-300">${Math.round((pad.l1Gain ?? 1) * 100)}%</span></div>
+                        <input type="range" data-l-slider="gain" data-layer="-1" min="0" max="150" value="${Math.round((pad.l1Gain ?? 1) * 100)}" class="dsp-slider">
+                    </div>
+                    <div class="flex flex-col gap-0.5">
+                        <div class="flex justify-between"><span class="text-slate-400">L1 Pitch</span><span id="l1PadPitchReadout" class="mono-font text-slate-400">${pad.pitch.toFixed(2)}x (Pad)</span></div>
+                        <div class="text-[9px] text-slate-500">Uses Pad Pitch slider</div>
+                    </div>
+                    <div class="flex flex-col gap-0.5">
+                        <div class="flex justify-between"><span class="text-slate-400">Delay Offset</span><span id="lValOffset--1" class="mono-font text-cyan-300">${pad.l1OffsetMs || 0} ms</span></div>
+                        <input type="range" data-l-slider="offsetMs" data-layer="-1" min="0" max="150" step="1" value="${pad.l1OffsetMs || 0}" class="dsp-slider">
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-slate-400 shrink-0">Vel</span>
+                        <input type="number" data-l-num="velMin" data-layer="-1" min="0" max="127" value="${pad.l1VelMin ?? 0}" class="w-12 bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-center mono-font text-cyan-300 outline-none">
+                        <span class="text-slate-500">–</span>
+                        <input type="number" data-l-num="velMax" data-layer="-1" min="0" max="127" value="${pad.l1VelMax ?? 127}" class="w-12 bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-center mono-font text-cyan-300 outline-none">
+                    </div>
+                </div>
+            `;
+            container.appendChild(l1Card);
+
+            // Extra Layers (L2..L4)
+            extraLayers.forEach((layer, li) => {
+                const card = document.createElement('div');
+                card.dataset.layerCard = String(li);
+                card.className = `rounded-lg p-2.5 border transition ${layer.muted ? 'border-slate-700/60 bg-slate-900/40 opacity-70' : 'border-fuchsia-500/35 bg-slate-900/75'} flex flex-col gap-2`;
+                const srcBadge = layer.sourceType === 'WAV'
+                    ? 'bg-amber-500/20 text-amber-300 border-amber-400/30'
+                    : (layer.sourceType === 'SYNTH' ? 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-400/30' : 'bg-rose-500/20 text-rose-300 border-rose-400/30');
+                card.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            <span class="mono-font text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-fuchsia-500/25 text-fuchsia-300 border border-fuchsia-400/40 shrink-0">L${li + 2}</span>
+                            <span class="mono-font text-[9px] font-bold px-1.5 py-0.5 rounded border ${srcBadge} shrink-0">${layer.sourceType}</span>
+                            <span class="text-xs font-semibold text-white truncate max-w-[160px] sm:max-w-[220px]">${esc(layer.sourceType === 'WAV' ? layer.fileName : layer.name)}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <button type="button" data-l-act="preview" data-layer="${li}" class="px-2 py-1 rounded bg-slate-800 hover:bg-fuchsia-600 text-fuchsia-300 hover:text-white text-[10px] font-bold" title="Preview Layer ${li + 2}"><i class="fa-solid fa-play"></i></button>
+                            <button type="button" data-l-act="mute" data-layer="${li}" class="px-2 py-1 rounded text-[10px] font-bold mono-font ${layer.muted ? 'bg-rose-600 text-white' : 'bg-slate-800 text-slate-300 hover:text-white'}" title="Mute/Unmute Layer ${li + 2}">M</button>
+                            <button type="button" data-l-act="wav" data-layer="${li}" class="px-2 py-1 rounded bg-amber-500/90 hover:bg-amber-400 text-slate-950 text-[10px] font-bold" title="Load or drop WAV into Layer ${li + 2}">WAV</button>
+                            <select data-l-act="source" data-layer="${li}" class="bg-slate-950 border border-slate-700 text-slate-200 text-[10px] rounded px-1.5 py-1 outline-none focus:border-fuchsia-400 max-w-[130px]">${srcOptions}</select>
+                            <button type="button" data-l-act="delete" data-layer="${li}" class="px-2 py-1 rounded bg-rose-600/80 hover:bg-rose-500 text-white text-[10px]" title="Remove Layer ${li + 2}"><i class="fa-solid fa-trash-can"></i></button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-5 gap-2.5 items-center text-[10px]">
+                        <div class="flex flex-col gap-0.5">
+                            <div class="flex justify-between"><span class="text-slate-400">Mix</span><span id="lValMix-${li}" class="mono-font text-fuchsia-300">${Math.round((layer.gain ?? 1) * 100)}%</span></div>
+                            <input type="range" data-l-slider="gain" data-layer="${li}" min="0" max="150" value="${Math.round((layer.gain ?? 1) * 100)}" class="dsp-slider">
+                        </div>
+                        <div class="flex flex-col gap-0.5">
+                            <div class="flex justify-between"><span class="text-slate-400">Pitch</span><span id="lValPitch-${li}" class="mono-font text-fuchsia-300">${(layer.pitch ?? 1).toFixed(2)}x</span></div>
+                            <input type="range" data-l-slider="pitch" data-layer="${li}" min="50" max="200" value="${Math.round((layer.pitch ?? 1) * 100)}" class="dsp-slider">
+                        </div>
+                        <div class="flex flex-col gap-0.5">
+                            <div class="flex justify-between"><span class="text-slate-400">Pan</span><span id="lValPan-${li}" class="mono-font text-fuchsia-300">${!layer.pan ? 'C' : (layer.pan < 0 ? 'L' + Math.abs(Math.round(layer.pan * 100)) : 'R' + Math.round(layer.pan * 100))}</span></div>
+                            <input type="range" data-l-slider="pan" data-layer="${li}" min="-100" max="100" value="${Math.round((layer.pan ?? 0) * 100)}" class="dsp-slider">
+                        </div>
+                        <div class="flex flex-col gap-0.5">
+                            <div class="flex justify-between"><span class="text-slate-400">Delay Offset</span><span id="lValOffset-${li}" class="mono-font text-fuchsia-300">${layer.offsetMs || 0} ms</span></div>
+                            <input type="range" data-l-slider="offsetMs" data-layer="${li}" min="0" max="150" step="1" value="${layer.offsetMs || 0}" class="dsp-slider">
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-slate-400 shrink-0">Vel</span>
+                            <input type="number" data-l-num="velMin" data-layer="${li}" min="0" max="127" value="${layer.velMin ?? 0}" class="w-12 bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-center mono-font text-fuchsia-300 outline-none">
+                            <span class="text-slate-500">–</span>
+                            <input type="number" data-l-num="velMax" data-layer="${li}" min="0" max="127" value="${layer.velMax ?? 127}" class="w-12 bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-center mono-font text-fuchsia-300 outline-none">
+                        </div>
+                    </div>
+                `;
+                // Drag & drop audio file directly onto an extra layer card
+                card.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    card.classList.add('border-amber-400');
+                });
+                card.addEventListener('dragleave', () => {
+                    card.classList.remove('border-amber-400');
+                });
+                card.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    card.classList.remove('border-amber-400');
+                    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                        loadAudioFileIntoLayer(padIndex, li, e.dataTransfer.files[0]);
+                    }
+                });
+                container.appendChild(card);
+            });
+        }
+
+        function updateSwapButtonsUI() {
+            const holdBtn = document.getElementById('btnHoldPad');
+            const holdLbl = document.getElementById('holdPadLabel');
+            const swapBtn = document.getElementById('btnSwapPad');
+            const swapLbl = document.getElementById('swapPadLabel');
+            const held = heldSwapPadIndex;
+            const canSwap = held !== null && held !== selectedPadIndex;
+
+            if (holdBtn && holdLbl) {
+                holdBtn.classList.toggle('active-glow-red', held !== null);
+                holdLbl.textContent = held !== null ? `HOLD: P${held + 1}` : 'HOLD PAD';
+            }
+            if (swapBtn && swapLbl) {
+                swapBtn.disabled = !canSwap;
+                swapBtn.classList.toggle('opacity-45', !canSwap);
+                swapBtn.classList.toggle('cursor-not-allowed', !canSwap);
+                swapBtn.classList.toggle('active-glow-cyan', canSwap);
+                swapLbl.textContent = canSwap ? `SWAP P${held + 1}↔P${selectedPadIndex + 1}` : 'SWAP';
+            }
+            for (let i = 0; i < 8; i++) {
+                const padEl = document.getElementById(`drumPad-${i}`);
+                if (padEl) padEl.classList.toggle('pad-held-swap', i === held);
+            }
+        }
+
+        function toggleHoldPad() {
+            if (heldSwapPadIndex !== null) {
+                heldSwapPadIndex = null;
+                renderPads();
+                updateSwapButtonsUI();
+                showLcdBanner('HOLD RELEASED');
+                return;
+            }
+            heldSwapPadIndex = selectedPadIndex;
+            renderPads();
+            updateSwapButtonsUI();
+            showLcdBanner(`HELD PAD ${heldSwapPadIndex + 1} — TAP TARGET & SWAP`);
+        }
+
+        function swapPads(idxA, idxB) {
+            if (idxA === idxB || idxA < 0 || idxB < 0 || idxA > 7 || idxB > 7) return;
+            const a = pads[idxA];
+            const b = pads[idxB];
+            const keysToSwap = [...PAD_SETTING_KEYS, 'audioBuffer', 'layers'];
+            keysToSwap.forEach(k => {
+                const tmp = a[k];
+                a[k] = b[k];
+                b[k] = tmp;
+            });
+            padLayerCycle.delete(idxA);
+            padLayerCycle.delete(idxB);
+            syncPadBusParams(idxA);
+            syncPadBusParams(idxB);
+            heldSwapPadIndex = null;
+            selectPad(idxB, true, true);
+            showLcdBanner(`SWAPPED PAD ${idxA + 1} <-> PAD ${idxB + 1}`);
+        }
+
+        function selectPad(padIndex, updateFullGrid = false, refreshLayers = false, fromHit = false) {
+            const prevPadIndex = selectedPadIndex;
             selectedPadIndex = (padIndex + 8) % 8;
             const pad = pads[selectedPadIndex];
 
@@ -1686,122 +2404,111 @@
                 pad.audioBuffer = createFactoryDrumBuffer(pad.synthType);
             }
 
-            // Sync live DSP bus parameters for this pad
-            syncPadBusParams(selectedPadIndex);
+            // Sync live DSP bus parameters only when triggered by an edit/load (hits don't mutate bus params)
+            if (!fromHit) {
+                syncPadBusParams(selectedPadIndex);
+            }
 
             // Update LED & border highlight without rebuilding DOM (rebuilding DOM during touch cancels multi-touch!)
             pads.forEach((p, idx) => {
                 const padEl = document.getElementById(`drumPad-${idx}`);
                 const ledEl = document.getElementById(`padLed-${idx}`);
+                const hasAnyWav = p.sourceType === 'WAV' || (Array.isArray(p.layers) && p.layers.some(l => l.sourceType === 'WAV'));
                 if (padEl) {
                     padEl.classList.toggle('pad-selected-edit', idx === selectedPadIndex && editModeActive);
                 }
                 if (ledEl) {
                     ledEl.classList.toggle('led-selected', idx === selectedPadIndex);
-                    ledEl.classList.toggle('led-custom', idx !== selectedPadIndex && p.sourceType === 'WAV');
+                    ledEl.classList.toggle('led-custom', idx !== selectedPadIndex && hasAnyWav);
                 }
             });
 
             if (updateFullGrid) {
                 renderPads();
             }
+            updateSwapButtonsUI();
 
             // Update Top Stepper Badge
             document.getElementById('selectedPadBadge').textContent = `PAD ${selectedPadIndex + 1}`;
 
             // Update LCD Display
+            const extraCount = Array.isArray(pad.layers) ? pad.layers.length : 0;
             document.getElementById('lcdPadNum').textContent = `PAD 0${selectedPadIndex + 1}`;
             document.getElementById('lcdPatchName').textContent = pad.name;
-            document.getElementById('lcdSourceType').textContent = pad.sourceType;
+            document.getElementById('lcdSourceType').textContent = extraCount > 0 ? `${pad.sourceType}+${extraCount}` : pad.sourceType;
             document.getElementById('lcdVol').textContent = `${Math.round(pad.gain * 100)}%`;
             document.getElementById('lcdPitch').textContent = `${pad.pitch.toFixed(2)}x`;
             document.getElementById('lcdRev').textContent = `${Math.round(pad.reverbMix * 100)}%`;
             document.getElementById('lcdDly').textContent = `${Math.round(pad.delayMix * 100)}%`;
 
-            // Draw Waveform on LCD Canvas
-            drawWaveform(pad.audioBuffer);
+            // Draw Waveform on LCD Canvas (including active layer overlays)
+            const extraBufs = (pad.layers || []).filter(l => !l.muted && l.sourceType !== 'EMPTY').map(l => resolveLayerBuffer(l)).filter(Boolean);
+            drawWaveform(pad.l1Muted ? null : pad.audioBuffer, false, extraBufs);
 
             // Sync Rotary Knobs
             updateRotaryKnobVisuals();
 
-            // Sync Edit Drawer Controls
-            document.getElementById('drawerPadTitle').textContent = `EDITING PAD ${selectedPadIndex + 1} [${pad.keyBinding}]`;
-            document.getElementById('patchFileBadge').textContent = pad.fileName;
-            document.getElementById('inputPatchName').value = pad.name;
+            // Sync Edit Drawer Controls (skip DOM writes when drawer is closed)
+            if (editModeActive || refreshLayers) {
+                document.getElementById('drawerPadTitle').textContent = `EDITING PAD ${selectedPadIndex + 1} [${pad.keyBinding}]`;
+                document.getElementById('patchFileBadge').textContent = pad.fileName;
+                document.getElementById('inputPatchName').value = pad.name;
 
-            document.getElementById('sliderPadGain').value = Math.round(pad.gain * 100);
-            document.getElementById('valPadGain').textContent = `${Math.round(pad.gain * 100)}%`;
+                document.getElementById('sliderPadGain').value = Math.round(pad.gain * 100);
+                document.getElementById('valPadGain').textContent = `${Math.round(pad.gain * 100)}%`;
 
-            document.getElementById('sliderPadPitch').value = Math.round(pad.pitch * 100);
-            document.getElementById('valPadPitch').textContent = `${pad.pitch.toFixed(2)}x`;
+                document.getElementById('sliderPadPitch').value = Math.round(pad.pitch * 100);
+                document.getElementById('valPadPitch').textContent = `${pad.pitch.toFixed(2)}x`;
 
-            document.getElementById('sliderReverbMix').value = Math.round(pad.reverbMix * 100);
-            document.getElementById('valReverbMix').textContent = `${Math.round(pad.reverbMix * 100)}%`;
+                document.getElementById('sliderReverbMix').value = Math.round(pad.reverbMix * 100);
+                document.getElementById('valReverbMix').textContent = `${Math.round(pad.reverbMix * 100)}%`;
 
-            document.getElementById('sliderReverbDecay').value = Math.round(pad.reverbDecay * 10);
-            document.getElementById('valReverbDecay').textContent = `${pad.reverbDecay.toFixed(1)}s`;
+                document.getElementById('sliderReverbDecay').value = Math.round(pad.reverbDecay * 10);
+                document.getElementById('valReverbDecay').textContent = `${pad.reverbDecay.toFixed(1)}s`;
 
-            document.getElementById('sliderFilterFreq').value = pad.filterFreq;
-            document.getElementById('valFilterFreq').textContent = `${pad.filterFreq} Hz`;
+                document.getElementById('sliderFilterFreq').value = pad.filterFreq;
+                document.getElementById('valFilterFreq').textContent = `${pad.filterFreq} Hz`;
 
-            document.getElementById('sliderPadPan').value = Math.round(pad.pan * 100);
-            document.getElementById('valPadPan').textContent = pad.pan === 0 ? 'CENTER' : (pad.pan < 0 ? `L ${Math.abs(Math.round(pad.pan * 100))}%` : `R ${Math.round(pad.pan * 100)}%`);
+                document.getElementById('sliderPadPan').value = Math.round(pad.pan * 100);
+                document.getElementById('valPadPan').textContent = pad.pan === 0 ? 'CENTER' : (pad.pan < 0 ? `L ${Math.abs(Math.round(pad.pan * 100))}%` : `R ${Math.round(pad.pan * 100)}%`);
 
-            document.getElementById('sliderDelayMix').value = Math.round(pad.delayMix * 100);
-            document.getElementById('valDelayMix').textContent = `${Math.round(pad.delayMix * 100)}%`;
+                document.getElementById('sliderDelayMix').value = Math.round(pad.delayMix * 100);
+                document.getElementById('valDelayMix').textContent = `${Math.round(pad.delayMix * 100)}%`;
 
-            document.getElementById('sliderDelayTime').value = Math.round(pad.delayTime * 1000);
-            document.getElementById('valDelayTime').textContent = `${Math.round(pad.delayTime * 1000)} ms`;
+                document.getElementById('sliderDelayTime').value = Math.round(pad.delayTime * 1000);
+                document.getElementById('valDelayTime').textContent = `${Math.round(pad.delayTime * 1000)} ms`;
 
-            document.getElementById('sliderDelayFeedback').value = Math.round(pad.delayFeedback * 100);
-            document.getElementById('valDelayFeedback').textContent = `${Math.round(pad.delayFeedback * 100)}%`;
+                document.getElementById('sliderDelayFeedback').value = Math.round(pad.delayFeedback * 100);
+                document.getElementById('valDelayFeedback').textContent = `${Math.round(pad.delayFeedback * 100)}%`;
 
-            // Polyphony vs Cut-Self buttons
-            const btnPoly = document.getElementById('btnPolyMode');
-            const btnMono = document.getElementById('btnMonoMode');
-            if (pad.cutSelf) {
-                btnMono.className = 'px-2.5 py-1 bg-cyan-600 text-white font-semibold';
-                btnPoly.className = 'px-2.5 py-1 bg-slate-800 text-slate-300 font-semibold';
-            } else {
-                btnPoly.className = 'px-2.5 py-1 bg-cyan-600 text-white font-semibold';
-                btnMono.className = 'px-2.5 py-1 bg-slate-800 text-slate-300 font-semibold';
+                // Polyphony vs Cut-Self buttons
+                const btnPoly = document.getElementById('btnPolyMode');
+                const btnMono = document.getElementById('btnMonoMode');
+                if (pad.cutSelf) {
+                    btnMono.className = 'px-2.5 py-1 bg-cyan-600 text-white font-semibold';
+                    btnPoly.className = 'px-2.5 py-1 bg-slate-800 text-slate-300 font-semibold';
+                } else {
+                    btnPoly.className = 'px-2.5 py-1 bg-cyan-600 text-white font-semibold';
+                    btnMono.className = 'px-2.5 py-1 bg-slate-800 text-slate-300 font-semibold';
+                }
+
+                if (refreshLayers || prevPadIndex !== selectedPadIndex) {
+                    renderLayeringPanel(selectedPadIndex);
+                } else {
+                    const l1PitchEl = document.getElementById('l1PadPitchReadout');
+                    if (l1PitchEl) l1PitchEl.textContent = `${pad.pitch.toFixed(2)}x (Pad)`;
+                }
             }
         }
 
-        let lastWaveBuffer = undefined, lastWaveWidth = 0;
-        function drawWaveform(audioBuffer, force = false) {
-            const canvas = document.getElementById('waveformCanvas');
-            if (!canvas) return;
-            if (!force && audioBuffer === lastWaveBuffer && canvas.clientWidth === lastWaveWidth) return;
-            lastWaveBuffer = audioBuffer; lastWaveWidth = canvas.clientWidth;
-            const ctx = canvas.getContext('2d');
-            const width = canvas.width = canvas.clientWidth || 260;
-            const height = canvas.height = canvas.clientHeight || 56;
-
-            ctx.clearRect(0, 0, width, height);
-
-            // Subtle Grid lines
-            ctx.strokeStyle = 'rgba(0, 240, 255, 0.1)';
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(0, height / 2);
-            ctx.lineTo(width, height / 2);
-            ctx.stroke();
-
-            if (!audioBuffer) {
-                ctx.fillStyle = 'rgba(0, 240, 255, 0.45)';
-                ctx.font = '11px "JetBrains Mono", monospace';
-                ctx.textAlign = 'center';
-                ctx.fillText('TAP PAD TO INITIALIZE WAVEFORM', width / 2, height / 2 + 4);
-                return;
-            }
-
+        let lastWaveBuffer = undefined, lastWaveWidth = 0, lastWaveExtrasKey = '';
+        function drawWaveformBuffer(ctx, audioBuffer, width, height, strokeStyle, lineWidth) {
             const data = audioBuffer.getChannelData(0);
             const step = Math.max(1, Math.ceil(data.length / width));
             const amp = height / 2;
 
-            ctx.strokeStyle = '#00f0ff';
-            ctx.lineWidth = 1.4;
+            ctx.strokeStyle = strokeStyle;
+            ctx.lineWidth = lineWidth;
             ctx.beginPath();
 
             // Stride-sample long files so huge WAVs don't block the main thread
@@ -1819,6 +2526,43 @@
                 ctx.lineTo(i, (1 + max) * amp);
             }
             ctx.stroke();
+        }
+
+        function drawWaveform(audioBuffer, force = false, extraBuffers = []) {
+            const canvas = document.getElementById('waveformCanvas');
+            if (!canvas) return;
+            const extrasKey = (extraBuffers || []).map(b => b ? b.length : 0).join(',');
+            if (!force && audioBuffer === lastWaveBuffer && canvas.clientWidth === lastWaveWidth && extrasKey === lastWaveExtrasKey) return;
+            lastWaveBuffer = audioBuffer; lastWaveWidth = canvas.clientWidth; lastWaveExtrasKey = extrasKey;
+            const ctx = canvas.getContext('2d');
+            const width = canvas.width = canvas.clientWidth || 260;
+            const height = canvas.height = canvas.clientHeight || 56;
+
+            ctx.clearRect(0, 0, width, height);
+
+            // Subtle Grid lines
+            ctx.strokeStyle = 'rgba(0, 240, 255, 0.1)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, height / 2);
+            ctx.lineTo(width, height / 2);
+            ctx.stroke();
+
+            if (!audioBuffer && (!extraBuffers || extraBuffers.length === 0)) {
+                ctx.fillStyle = 'rgba(0, 240, 255, 0.45)';
+                ctx.font = '11px "JetBrains Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText('TAP PAD TO INITIALIZE WAVEFORM', width / 2, height / 2 + 4);
+                return;
+            }
+
+            const layerColors = ['rgba(232, 121, 249, 0.55)', 'rgba(251, 191, 36, 0.5)', 'rgba(52, 211, 153, 0.5)'];
+            (extraBuffers || []).forEach((buf, i) => {
+                if (buf) drawWaveformBuffer(ctx, buf, width, height, layerColors[i % layerColors.length], 1.1);
+            });
+            if (audioBuffer) {
+                drawWaveformBuffer(ctx, audioBuffer, width, height, '#00f0ff', 1.4);
+            }
         }
 
         let lcdBannerTimeout = null;
@@ -1843,7 +2587,7 @@
             lcdMode.className = editModeActive ? 'text-[10px] text-cyan-300 font-bold animate-pulse' : 'text-[10px] text-amber-400 font-semibold';
 
             drawer.classList.toggle('hidden', !editModeActive);
-            selectPad(selectedPadIndex, true);
+            selectPad(selectedPadIndex, true, editModeActive);
         }
 
         /********************************************************************
@@ -2229,23 +2973,33 @@
 
         /* ---------- Patch data model ---------- */
         const PAD_SETTING_KEYS = ['name', 'sourceType', 'synthType', 'sampleId', 'fileName', 'gain', 'pitch', 'pan',
-            'filterFreq', 'reverbMix', 'reverbDecay', 'delayMix', 'delayTime', 'delayFeedback', 'cutSelf'];
+            'filterFreq', 'reverbMix', 'reverbDecay', 'delayMix', 'delayTime', 'delayFeedback', 'cutSelf',
+            'layerMode', 'l1Gain', 'l1Muted', 'l1OffsetMs', 'l1VelMin', 'l1VelMax'];
+        const LAYER_SETTING_KEYS = ['id', 'name', 'sourceType', 'synthType', 'sampleId', 'fileName',
+            'gain', 'pitch', 'pan', 'offsetMs', 'velMin', 'velMax', 'muted'];
 
+        function layerRecordFromLive(l) {
+            const o = {};
+            LAYER_SETTING_KEYS.forEach(k => { o[k] = l[k]; });
+            return o;
+        }
         function padRecordFromLive(p) {
             const o = {};
             PAD_SETTING_KEYS.forEach(k => { o[k] = p[k]; });
+            o.layers = Array.isArray(p.layers) ? p.layers.map(layerRecordFromLive) : [];
             return o;
         }
         function defaultPadRecord(idx, kind) {
             const spec = DEFAULT_PAD_SPECS[idx];
+            const layerDefaults = { layerMode: 'stack', l1Gain: 1, l1Muted: false, l1OffsetMs: 0, l1VelMin: 0, l1VelMax: 127, layers: [] };
             if (kind === 'SYNTH') {
                 return { name: spec.name, sourceType: 'SYNTH', synthType: spec.synthType, sampleId: null, fileName: 'Factory Synth',
                     gain: 1, pitch: spec.pitch, pan: 0, filterFreq: 20000, reverbMix: spec.reverbMix / 100, reverbDecay: 1.2,
-                    delayMix: 0, delayTime: 0.12, delayFeedback: 0.15, cutSelf: false };
+                    delayMix: 0, delayTime: 0.12, delayFeedback: 0.15, cutSelf: false, ...layerDefaults };
             }
             return { name: 'EMPTY PAD', sourceType: 'EMPTY', synthType: spec.synthType, sampleId: null, fileName: 'No Sample',
                 gain: 1, pitch: 1, pan: 0, filterFreq: 20000, reverbMix: 0.05, reverbDecay: 1.2,
-                delayMix: 0, delayTime: 0.12, delayFeedback: 0.15, cutSelf: false };
+                delayMix: 0, delayTime: 0.12, delayFeedback: 0.15, cutSelf: false, ...layerDefaults };
         }
         function settingsSignature() {
             return JSON.stringify(pads.map(padRecordFromLive));
@@ -2307,6 +3061,9 @@
             if (!opts.silent) showLcdBanner('LOADING ' + patch.name.toUpperCase() + '...');
             initAudioEngine();
             const buffers = await Promise.all(patch.pads.map(rec => rec.sampleId ? getDecoded(rec.sampleId) : null));
+            const layerBuffers = await Promise.all(patch.pads.map(rec =>
+                Promise.all((rec.layers || []).map(l => l.sampleId ? getDecoded(l.sampleId) : null))
+            ));
             if (token !== loadToken) return;   // a newer patch request replaced this one
 
             patch.pads.forEach((rec, i) => {
@@ -2321,12 +3078,28 @@
                     pad.audioBuffer = null;
                     pad.sourceType = 'EMPTY';
                 }
+                const recLayers = Array.isArray(rec.layers) ? rec.layers : [];
+                pad.layers = recLayers.slice(0, MAX_LAYERS_PER_PAD - 1).map((lRec, li) => {
+                    const layer = createEmptyLayer(lRec);
+                    const lBuf = layerBuffers[i] && layerBuffers[i][li];
+                    if (layer.sampleId) {
+                        if (lBuf) { layer.audioBuffer = lBuf; layer.sourceType = 'WAV'; }
+                        else { layer.audioBuffer = null; layer.sourceType = 'EMPTY'; layer.fileName = 'Missing sample'; }
+                    } else if (layer.sourceType === 'SYNTH') {
+                        layer.audioBuffer = getSynthBuffer(layer.synthType);
+                    } else {
+                        layer.audioBuffer = null;
+                        layer.sourceType = 'EMPTY';
+                    }
+                    return layer;
+                });
             });
             currentPatchId = id;
+            heldSwapPadIndex = null;
             try { localStorage.setItem('dp2000.lastPatch', id); } catch (e) {}
             lastSavedSig = settingsSignature();
             pads.forEach((_, i) => syncPadBusParams(i));
-            selectPad(selectedPadIndex, true);
+            selectPad(selectedPadIndex, true, true);
             updatePatchBar();
             if (!opts.silent) showLcdBanner(patch.name.toUpperCase());
             if (!document.getElementById('libraryOverlay').classList.contains('hidden')) renderLibrary();
@@ -2340,7 +3113,10 @@
             [1, -1].forEach(d => {
                 const p = list[(i + d + list.length) % list.length];
                 if (p && p.id !== currentPatchId) {
-                    p.pads.forEach(r => { if (r.sampleId) getDecoded(r.sampleId); });
+                    p.pads.forEach(r => {
+                        if (r.sampleId) getDecoded(r.sampleId);
+                        if (Array.isArray(r.layers)) r.layers.forEach(l => { if (l.sampleId) getDecoded(l.sampleId); });
+                    });
                 }
             });
         }
@@ -2395,7 +3171,10 @@
                 await savePatchNow();
                 const keys = await dbKeys('samples');
                 const used = new Set();
-                patchesById.forEach(p => p.pads.forEach(r => { if (r.sampleId) used.add(r.sampleId); }));
+                patchesById.forEach(p => p.pads.forEach(r => {
+                    if (r.sampleId) used.add(r.sampleId);
+                    if (Array.isArray(r.layers)) r.layers.forEach(l => { if (l.sampleId) used.add(l.sampleId); });
+                }));
                 const cutoff = Date.now() - 120000;
                 for (const k of keys) {
                     if (used.has(k)) continue;
@@ -2450,6 +3229,25 @@
                     } else { rec.sourceType = 'EMPTY'; }
                 } else if (m.sourceType !== 'SYNTH') {
                     rec.sourceType = 'EMPTY';
+                }
+                rec.layers = [];
+                if (Array.isArray(m.layers)) {
+                    for (const lm of m.layers.slice(0, MAX_LAYERS_PER_PAD - 1)) {
+                        const lrec = createEmptyLayer();
+                        delete lrec.audioBuffer;
+                        LAYER_SETTING_KEYS.forEach(k => { if (k !== 'sampleId' && lm[k] !== undefined) lrec[k] = lm[k]; });
+                        lrec.sampleId = null;
+                        if (lm.file) {
+                            const le = list.find(x => x.rel === lm.file);
+                            if (le) {
+                                lrec.sampleId = await addSample(lm.fileName || lm.file, await le.getData());
+                                lrec.sourceType = 'WAV';
+                            } else { lrec.sourceType = 'EMPTY'; }
+                        } else if (lm.sourceType !== 'SYNTH') {
+                            lrec.sourceType = 'EMPTY';
+                        }
+                        rec.layers.push(lrec);
+                    }
                 }
                 recs.push(rec);
             }
@@ -2544,6 +3342,26 @@
                             m.file = fname;
                         }
                     }
+                    if (Array.isArray(patch.pads[i].layers)) {
+                        const exportedLayers = [];
+                        for (let li = 0; li < patch.pads[i].layers.length; li++) {
+                            const lm = { ...patch.pads[i].layers[li] };
+                            const sid = lm.sampleId;
+                            delete lm.sampleId;
+                            delete lm.audioBuffer;
+                            lm.file = null;
+                            if (sid) {
+                                const ls = await dbGet('samples', sid);
+                                if (ls) {
+                                    const lfname = `${String(i + 1).padStart(2, '0')}_L${li + 2}_${safeName(ls.name)}`;
+                                    entries.push({ name: `${folder}/${lfname}`, data: new Uint8Array(ls.data) });
+                                    lm.file = lfname;
+                                }
+                            }
+                            exportedLayers.push(lm);
+                        }
+                        m.layers = exportedLayers;
+                    }
                     meta.pads.push(m);
                 }
                 entries.push({ name: `${folder}/patch.json`, data: enc.encode(JSON.stringify(meta, null, 1)) });
@@ -2589,9 +3407,10 @@
             let html = '';
             list.forEach((p, i) => {
                 if (q && !p.name.toLowerCase().includes(q)) return;
-                const wavs = p.pads.filter(r => r.sampleId).length;
+                const wavs = p.pads.filter(r => r.sampleId || (Array.isArray(r.layers) && r.layers.some(l => l.sampleId))).length;
                 const synth = p.pads.filter(r => r.sourceType === 'SYNTH').length;
-                const meta = wavs ? `${wavs} WAV` : (synth ? 'SYNTH' : 'EMPTY');
+                const layered = p.pads.some(r => Array.isArray(r.layers) && r.layers.length > 0);
+                const meta = (wavs ? `${wavs} WAV` : (synth ? 'SYNTH' : 'EMPTY')) + (layered ? ' · LYR' : '');
                 const active = p.id === activeId;
                 html += `
                 <div class="rounded-lg border ${active ? 'border-cyan-400 bg-cyan-950/40' : 'border-slate-700 bg-black/30'} px-2.5 py-2 flex flex-col gap-1.5">
@@ -2762,7 +3581,7 @@
             $('btnOpenLibrary').addEventListener('click', openLibrary);
             $('btnLibClose').addEventListener('click', closeLibrary);
             $('libraryOverlay').addEventListener('pointerdown', e => { if (e.target === $('libraryOverlay')) closeLibrary(); });
-            window.addEventListener('keydown', e => { if (e.key === 'Escape') closeLibrary(); });
+            window.addEventListener('keydown', e => { if (e.key === 'Escape') { closeLibrary(); closeCloudModal(); } });
             $('libSearch').addEventListener('input', renderLibrary);
             $('libList').addEventListener('click', onLibListClick);
 
@@ -2786,6 +3605,7 @@
                     setLibStatus('Exported all patches');
                 } catch (err) { setLibStatus('Export failed: ' + (err && err.message || err)); }
             });
+            $('btnLibCloud').addEventListener('click', () => { closeLibrary(); openCloudModal(); });
 
             $('folderInput').addEventListener('change', async e => {
                 const files = Array.from(e.target.files || []);
@@ -2851,6 +3671,636 @@
             }
         }
 
+        /********************************************************************
+         * 9c. CLOUD SYNC (SUPABASE AUTH + POSTGRES + STORAGE)
+         ********************************************************************/
+        const CLOUD_BUCKET = 'dp2000-samples';
+        const DEFAULT_SUPABASE_URL = 'https://sviksvrgybihreoazysb.supabase.co';
+        const DEFAULT_SUPABASE_ANON_KEY = '';
+
+        let cloudConfig = { url: DEFAULT_SUPABASE_URL, anonKey: DEFAULT_SUPABASE_ANON_KEY, source: 'none' };
+        let cloudSession = null;
+        let cloudPatches = [];
+        let cloudBusy = false;
+
+        function loadSavedCloudSession() {
+            try {
+                const raw = localStorage.getItem('dp2000.cloudSession');
+                cloudSession = raw ? JSON.parse(raw) : null;
+            } catch (e) { cloudSession = null; }
+        }
+        function saveCloudSession(sess) {
+            cloudSession = sess;
+            try {
+                if (sess) localStorage.setItem('dp2000.cloudSession', JSON.stringify(sess));
+                else localStorage.removeItem('dp2000.cloudSession');
+            } catch (e) {}
+        }
+
+        async function loadCloudConfig() {
+            let localCfg = null;
+            try { localCfg = JSON.parse(localStorage.getItem('dp2000.cloudConfig') || 'null'); } catch (e) {}
+            if (localCfg && localCfg.url && localCfg.anonKey) {
+                cloudConfig = { url: localCfg.url.replace(/\/+$/, ''), anonKey: localCfg.anonKey.trim(), source: 'local' };
+            } else if (DEFAULT_SUPABASE_URL && DEFAULT_SUPABASE_ANON_KEY) {
+                cloudConfig = { url: DEFAULT_SUPABASE_URL.replace(/\/+$/, ''), anonKey: DEFAULT_SUPABASE_ANON_KEY.trim(), source: 'built-in' };
+            } else {
+                cloudConfig = { url: '', anonKey: '', source: 'none' };
+            }
+
+            if (typeof fetch === 'function' && location && String(location.protocol || '').startsWith('http')) {
+                try {
+                    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                    const t = ctrl ? setTimeout(() => ctrl.abort(), 2500) : null;
+                    const res = await fetch('/api/cloud-config', { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+                    if (t) clearTimeout(t);
+                    if (res.ok) {
+                        const env = await res.json();
+                        if (env && env.url && env.anonKey && cloudConfig.source !== 'local') {
+                            cloudConfig = { url: String(env.url).replace(/\/+$/, ''), anonKey: String(env.anonKey).trim(), source: 'vercel' };
+                        }
+                    }
+                } catch (e) {}
+            }
+            updateCloudUiChrome();
+        }
+
+        function setCloudStatus(msg, isAuth = false) {
+            const el = document.getElementById(isAuth ? 'cloudAuthStatus' : 'cloudStatus');
+            if (el) el.textContent = msg || '';
+        }
+
+        function updateCloudUiChrome() {
+            const btn = document.getElementById('btnCloudSync');
+            const lbl = document.getElementById('cloudBtnLabel');
+            const signedIn = Boolean(cloudSession && cloudSession.user && cloudSession.access_token);
+            if (btn && lbl) {
+                btn.classList.toggle('active-glow-cyan', signedIn);
+                if (cloudBusy) lbl.textContent = 'SYNCING...';
+                else if (signedIn) lbl.textContent = (cloudSession.user.email || 'SYNCED').split('@')[0].slice(0, 12).toUpperCase();
+                else lbl.textContent = 'CLOUD';
+            }
+            const sub = document.getElementById('cloudHeaderSub');
+            if (sub) {
+                sub.textContent = signedIn
+                    ? `Signed in as ${cloudSession.user.email} · Click any patch to save locally & play`
+                    : (cloudConfig.url ? 'Sign in to sync your patches & samples across devices' : 'Connect your Supabase project to enable Cloud Sync');
+            }
+            const cfgBadge = document.getElementById('cloudConfigSourceBadge');
+            if (cfgBadge) {
+                cfgBadge.textContent = cloudConfig.source === 'vercel' ? 'Vercel Env' : (cloudConfig.source === 'local' ? 'Saved Custom' : (cloudConfig.source === 'built-in' ? 'Built-in' : 'Not configured'));
+            }
+            const authView = document.getElementById('cloudAuthView');
+            const mainView = document.getElementById('cloudMainView');
+            const emailEl = document.getElementById('cloudUserEmail');
+            if (authView && mainView) {
+                authView.classList.toggle('hidden', signedIn);
+                mainView.classList.toggle('hidden', !signedIn);
+            }
+            if (emailEl && signedIn) emailEl.textContent = cloudSession.user.email || '';
+
+            const cfgPanel = document.getElementById('cloudConfigPanel');
+            if (cfgPanel && !cloudConfig.url && !document.getElementById('cloudOverlay').classList.contains('hidden')) {
+                cfgPanel.classList.remove('hidden');
+            }
+        }
+
+        async function cloudFetchJson(path, opts = {}) {
+            if (!cloudConfig.url || !cloudConfig.anonKey) {
+                throw new Error('Cloud connection not configured. Click the gear icon to add Supabase URL & Key.');
+            }
+            const headers = { apikey: cloudConfig.anonKey, ...(opts.headers || {}) };
+            if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
+            const res = await fetch(`${cloudConfig.url}${path}`, { ...opts, headers });
+            const text = await res.text();
+            let body = null;
+            try { body = text ? JSON.parse(text) : null; } catch (e) { body = text; }
+            if (!res.ok) {
+                const msg = (body && (body.msg || body.error_description || body.message || body.error)) || `HTTP ${res.status}`;
+                const err = new Error(msg);
+                err.status = res.status;
+                throw err;
+            }
+            return body;
+        }
+
+        async function ensureCloudSession() {
+            if (!cloudSession || !cloudSession.access_token) return null;
+            if (!cloudSession.expires_at || Date.now() < cloudSession.expires_at - 60000) {
+                return cloudSession;
+            }
+            if (!cloudSession.refresh_token) {
+                saveCloudSession(null);
+                updateCloudUiChrome();
+                return null;
+            }
+            try {
+                const data = await cloudFetchJson('/auth/v1/token?grant_type=refresh_token', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ refresh_token: cloudSession.refresh_token })
+                });
+                const next = {
+                    access_token: data.access_token,
+                    refresh_token: data.refresh_token || cloudSession.refresh_token,
+                    expires_at: Date.now() + ((data.expires_in || 3600) * 1000),
+                    user: data.user || cloudSession.user
+                };
+                saveCloudSession(next);
+                return next;
+            } catch (e) {
+                saveCloudSession(null);
+                updateCloudUiChrome();
+                setCloudStatus('Session expired. Please sign in again.', true);
+                return null;
+            }
+        }
+
+        async function cloudSignIn(email, password) {
+            if (!email || !password) { setCloudStatus('Enter email and password.', true); return; }
+            setCloudStatus('Signing in...', true);
+            try {
+                const data = await cloudFetchJson('/auth/v1/token?grant_type=password', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: email.trim(), password })
+                });
+                saveCloudSession({
+                    access_token: data.access_token,
+                    refresh_token: data.refresh_token,
+                    expires_at: Date.now() + ((data.expires_in || 3600) * 1000),
+                    user: data.user
+                });
+                setCloudStatus('', true);
+                updateCloudUiChrome();
+                await refreshCloudPatches();
+            } catch (err) {
+                setCloudStatus('Sign in failed: ' + (err.message || err), true);
+            }
+        }
+
+        async function cloudSignUp(email, password) {
+            if (!email || !password || password.length < 6) {
+                setCloudStatus('Enter an email and password (at least 6 characters).', true);
+                return;
+            }
+            setCloudStatus('Creating account...', true);
+            try {
+                const data = await cloudFetchJson('/auth/v1/signup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: email.trim(), password })
+                });
+                if (data && data.access_token) {
+                    saveCloudSession({
+                        access_token: data.access_token,
+                        refresh_token: data.refresh_token,
+                        expires_at: Date.now() + ((data.expires_in || 3600) * 1000),
+                        user: data.user
+                    });
+                    setCloudStatus('', true);
+                    updateCloudUiChrome();
+                    await refreshCloudPatches();
+                } else {
+                    setCloudStatus('Account created! Check your email to confirm, then click SIGN IN.', true);
+                }
+            } catch (err) {
+                setCloudStatus('Sign up failed: ' + (err.message || err), true);
+            }
+        }
+
+        async function cloudSignOut() {
+            const sess = cloudSession;
+            saveCloudSession(null);
+            cloudPatches = [];
+            updateCloudUiChrome();
+            renderCloudLists();
+            if (sess && sess.access_token && cloudConfig.url) {
+                cloudFetchJson('/auth/v1/logout', { method: 'POST', token: sess.access_token }).catch(() => {});
+            }
+        }
+
+        async function hashArrayBuffer(ab) {
+            const bytes = new Uint8Array(ab);
+            if (typeof crypto !== 'undefined' && crypto.subtle && crypto.subtle.digest) {
+                const digest = await crypto.subtle.digest('SHA-256', bytes);
+                return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+            }
+            let h1 = 0x811c9dc5, h2 = 0x9e3779b9;
+            for (let i = 0; i < bytes.length; i++) {
+                h1 = Math.imul(h1 ^ bytes[i], 0x01000193) >>> 0;
+                h2 = Math.imul(h2 ^ bytes[i], 0x85ebca6b) >>> 0;
+            }
+            return `${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}${bytes.length.toString(16)}`;
+        }
+
+        function getSampleHashMap() {
+            try { return JSON.parse(localStorage.getItem('dp2000.sampleHashes') || '{}'); } catch (e) { return {}; }
+        }
+        function rememberSampleHash(hash, sampleId) {
+            try {
+                const map = getSampleHashMap();
+                map[hash] = sampleId;
+                localStorage.setItem('dp2000.sampleHashes', JSON.stringify(map));
+            } catch (e) {}
+        }
+
+        async function listCloudSampleHashes(sess) {
+            try {
+                const items = await cloudFetchJson(`/storage/v1/object/list/${CLOUD_BUCKET}`, {
+                    method: 'POST',
+                    token: sess.access_token,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ prefix: sess.user.id, limit: 1000, offset: 0 })
+                });
+                return new Set(Array.isArray(items) ? items.map(x => x.name) : []);
+            } catch (e) {
+                return new Set();
+            }
+        }
+
+        async function uploadSampleToCloud(sampleId, sess, existingSet) {
+            if (!sampleId) return null;
+            const rec = await dbGet('samples', sampleId);
+            if (!rec || !rec.data) return null;
+            const hash = await hashArrayBuffer(rec.data);
+            rememberSampleHash(hash, sampleId);
+            if (!existingSet.has(hash)) {
+                const res = await fetch(`${cloudConfig.url}/storage/v1/object/${CLOUD_BUCKET}/${encodeURIComponent(sess.user.id)}/${hash}`, {
+                    method: 'POST',
+                    headers: {
+                        apikey: cloudConfig.anonKey,
+                        Authorization: `Bearer ${sess.access_token}`,
+                        'x-upsert': 'true',
+                        'Content-Type': 'application/octet-stream'
+                    },
+                    body: rec.data
+                });
+                if (!res.ok) throw new Error(`Sample upload failed (HTTP ${res.status})`);
+                existingSet.add(hash);
+            }
+            return hash;
+        }
+
+        async function resolveOrDownloadCloudSample(hash, fileName, sess) {
+            if (!hash) return null;
+            const map = getSampleHashMap();
+            if (map[hash]) {
+                const existing = await dbGet('samples', map[hash]);
+                if (existing) return map[hash];
+            }
+            const res = await fetch(`${cloudConfig.url}/storage/v1/object/authenticated/${CLOUD_BUCKET}/${encodeURIComponent(sess.user.id)}/${encodeURIComponent(hash)}`, {
+                headers: {
+                    apikey: cloudConfig.anonKey,
+                    Authorization: `Bearer ${sess.access_token}`
+                }
+            });
+            if (!res.ok) throw new Error(`Sample download failed (HTTP ${res.status})`);
+            const ab = await res.arrayBuffer();
+            const newId = await addSample(fileName || `${hash.slice(0, 8)}.wav`, ab);
+            rememberSampleHash(hash, newId);
+            return newId;
+        }
+
+        async function serializePatchForCloud(patch, sess, existingSet) {
+            const cloudPads = [];
+            for (let i = 0; i < 8; i++) {
+                const p = { ...defaultPadRecord(i, 'EMPTY'), ...(patch.pads[i] || {}) };
+                delete p.audioBuffer;
+                if (p.sampleId) {
+                    p.cloudSampleHash = await uploadSampleToCloud(p.sampleId, sess, existingSet);
+                } else {
+                    delete p.cloudSampleHash;
+                }
+                delete p.sampleId;
+                if (Array.isArray(p.layers)) {
+                    const cl = [];
+                    for (const l of p.layers) {
+                        const lc = { ...l };
+                        delete lc.audioBuffer;
+                        if (lc.sampleId) {
+                            lc.cloudSampleHash = await uploadSampleToCloud(lc.sampleId, sess, existingSet);
+                        } else {
+                            delete lc.cloudSampleHash;
+                        }
+                        delete lc.sampleId;
+                        cl.push(lc);
+                    }
+                    p.layers = cl;
+                } else {
+                    p.layers = [];
+                }
+                cloudPads.push(p);
+            }
+            return cloudPads;
+        }
+
+        async function uploadPatchToCloud(patchId, existingSet = null) {
+            await savePatchNow();
+            const sess = await ensureCloudSession();
+            if (!sess) throw new Error('Please sign in first.');
+            const patch = patchesById.get(patchId);
+            if (!patch) return;
+            const knownHashes = existingSet || await listCloudSampleHashes(sess);
+            setCloudStatus(`Uploading "${patch.name}"...`);
+            const cloudPads = await serializePatchForCloud(patch, sess, knownHashes);
+            const row = {
+                user_id: sess.user.id,
+                id: patch.id,
+                name: patch.name,
+                sort_order: patch.order || 0,
+                data: { pads: cloudPads },
+                created_at: patch.created || Date.now(),
+                updated_at: patch.updated || Date.now()
+            };
+            await cloudFetchJson('/rest/v1/patches?on_conflict=user_id,id', {
+                method: 'POST',
+                token: sess.access_token,
+                headers: {
+                    'Content-Type': 'application/json',
+                    Prefer: 'resolution=merge-duplicates,return=representation'
+                },
+                body: JSON.stringify([row])
+            });
+            const idx = cloudPatches.findIndex(c => c.id === row.id);
+            if (idx >= 0) cloudPatches[idx] = row;
+            else cloudPatches.push(row);
+            renderCloudLists();
+            setCloudStatus(`Uploaded "${patch.name}" to cloud.`);
+        }
+
+        async function downloadCloudPatch(cloudRow, loadImmediately = true) {
+            const sess = await ensureCloudSession();
+            if (!sess) throw new Error('Please sign in first.');
+            setCloudStatus(`Downloading "${cloudRow.name}"...`);
+            const srcPads = (cloudRow.data && Array.isArray(cloudRow.data.pads)) ? cloudRow.data.pads : [];
+            const localPads = [];
+            for (let i = 0; i < 8; i++) {
+                const m = srcPads[i] || {};
+                const rec = defaultPadRecord(i, 'EMPTY');
+                PAD_SETTING_KEYS.forEach(k => { if (k !== 'sampleId' && m[k] !== undefined) rec[k] = m[k]; });
+                rec.sampleId = null;
+                if (m.cloudSampleHash) {
+                    rec.sampleId = await resolveOrDownloadCloudSample(m.cloudSampleHash, m.fileName, sess);
+                    rec.sourceType = 'WAV';
+                } else if (m.sourceType !== 'SYNTH') {
+                    rec.sourceType = 'EMPTY';
+                }
+                rec.layers = [];
+                if (Array.isArray(m.layers)) {
+                    for (const lm of m.layers.slice(0, MAX_LAYERS_PER_PAD - 1)) {
+                        const lrec = createEmptyLayer();
+                        delete lrec.audioBuffer;
+                        LAYER_SETTING_KEYS.forEach(k => { if (k !== 'sampleId' && lm[k] !== undefined) lrec[k] = lm[k]; });
+                        lrec.sampleId = null;
+                        if (lm.cloudSampleHash) {
+                            lrec.sampleId = await resolveOrDownloadCloudSample(lm.cloudSampleHash, lm.fileName, sess);
+                            lrec.sourceType = 'WAV';
+                        } else if (lm.sourceType !== 'SYNTH') {
+                            lrec.sourceType = 'EMPTY';
+                        }
+                        rec.layers.push(lrec);
+                    }
+                }
+                localPads.push(rec);
+            }
+
+            const existingLocal = patchesById.get(cloudRow.id);
+            const fallbackOrder = Math.max(-1, ...[...patchesById.values()].map(p => p.order)) + 1;
+            const localPatch = {
+                id: cloudRow.id,
+                name: String(cloudRow.name || 'Untitled').slice(0, 40),
+                order: typeof cloudRow.sort_order === 'number' ? cloudRow.sort_order : (existingLocal ? existingLocal.order : fallbackOrder),
+                created: cloudRow.created_at || (existingLocal ? existingLocal.created : Date.now()),
+                updated: cloudRow.updated_at || Date.now(),
+                pads: localPads
+            };
+            await dbPut('patches', localPatch);
+            patchesById.set(localPatch.id, localPatch);
+            updatePatchBar();
+            if (!document.getElementById('libraryOverlay').classList.contains('hidden')) renderLibrary();
+            renderCloudLists();
+
+            if (loadImmediately) {
+                closeCloudModal();
+                await loadPatch(localPatch.id);
+                showLcdBanner(`LOADED FROM CLOUD: ${localPatch.name.toUpperCase()}`);
+            } else {
+                setCloudStatus(`Saved "${localPatch.name}" to this device.`);
+            }
+            return localPatch;
+        }
+
+        async function deleteCloudPatch(patchId) {
+            const sess = await ensureCloudSession();
+            if (!sess) return;
+            const row = cloudPatches.find(p => p.id === patchId);
+            if (!row || !confirm(`Delete "${row.name}" from Cloud? (Your local device copy stays intact.)`)) return;
+            setCloudStatus(`Deleting "${row.name}" from cloud...`);
+            await cloudFetchJson(`/rest/v1/patches?id=eq.${encodeURIComponent(patchId)}&user_id=eq.${encodeURIComponent(sess.user.id)}`, {
+                method: 'DELETE',
+                token: sess.access_token
+            });
+            cloudPatches = cloudPatches.filter(p => p.id !== patchId);
+            renderCloudLists();
+            setCloudStatus(`Deleted "${row.name}" from cloud.`);
+        }
+
+        async function refreshCloudPatches() {
+            const sess = await ensureCloudSession();
+            if (!sess) return;
+            cloudBusy = true;
+            updateCloudUiChrome();
+            setCloudStatus('Fetching cloud patches...');
+            try {
+                const rows = await cloudFetchJson('/rest/v1/patches?select=*&order=sort_order.asc,updated_at.desc', {
+                    method: 'GET',
+                    token: sess.access_token
+                });
+                cloudPatches = Array.isArray(rows) ? rows : [];
+                renderCloudLists();
+                setCloudStatus(`${cloudPatches.length} patch${cloudPatches.length === 1 ? '' : 'es'} in cloud.`);
+            } catch (err) {
+                setCloudStatus('Fetch failed: ' + (err.message || err));
+            } finally {
+                cloudBusy = false;
+                updateCloudUiChrome();
+            }
+        }
+
+        function renderCloudLists() {
+            const cloudEl = document.getElementById('cloudPatchList');
+            const localEl = document.getElementById('cloudLocalList');
+            if (!cloudEl || !localEl) return;
+
+            const cloudById = new Map(cloudPatches.map(c => [c.id, c]));
+            if (cloudPatches.length === 0) {
+                cloudEl.innerHTML = '<div class="text-xs text-slate-500 p-2 border border-slate-800 rounded-lg">No patches in your cloud yet. Upload local patches below!</div>';
+            } else {
+                cloudEl.innerHTML = cloudPatches.map(c => {
+                    const local = patchesById.get(c.id);
+                    const cPads = (c.data && c.data.pads) || [];
+                    const wavCount = cPads.filter(r => r.cloudSampleHash || (Array.isArray(r.layers) && r.layers.some(l => l.cloudSampleHash))).length;
+                    const layered = cPads.some(r => Array.isArray(r.layers) && r.layers.length > 0);
+                    const meta = (wavCount ? `${wavCount} WAV` : 'SYNTH') + (layered ? ' · LYR' : '');
+                    let badge = '<span class="mono-font text-[9px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-400/30">CLOUD ONLY</span>';
+                    if (local) {
+                        if ((c.updated_at || 0) > (local.updated || 0) + 1000) {
+                            badge = '<span class="mono-font text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30">UPDATE</span>';
+                        } else {
+                            badge = '<span class="mono-font text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">ON DEVICE</span>';
+                        }
+                    }
+                    return `
+                    <div class="rounded-lg border border-slate-700 bg-black/35 px-2.5 py-2 flex items-center gap-2">
+                        <button type="button" data-c-act="load" data-id="${esc(c.id)}" class="flex-1 min-w-0 text-left flex items-center gap-2 hover:text-cyan-200">
+                            <i class="fa-solid fa-play text-cyan-400 text-[11px] shrink-0"></i>
+                            <span class="truncate text-sm font-semibold text-slate-100">${esc(c.name)}</span>
+                            <span class="mono-font text-[10px] text-slate-500 ml-auto shrink-0">${meta}</span>
+                        </button>
+                        ${badge}
+                        <button type="button" data-c-act="delete" data-id="${esc(c.id)}" title="Delete from Cloud" class="lib-ic danger shrink-0"><i class="fa-solid fa-trash-can"></i></button>
+                    </div>`;
+                }).join('');
+            }
+
+            const locals = sortedPatches();
+            localEl.innerHTML = locals.map(p => {
+                const c = cloudById.get(p.id);
+                const stateTag = !c
+                    ? '<span class="mono-font text-[9px] text-amber-300">LOCAL ONLY</span>'
+                    : ((p.updated || 0) > (c.updated_at || 0) + 1000
+                        ? '<span class="mono-font text-[9px] text-amber-300">MODIFIED</span>'
+                        : '<span class="mono-font text-[9px] text-emerald-400">SYNCED</span>');
+                return `
+                <div class="rounded-lg border border-slate-800 bg-black/25 px-2.5 py-1.5 flex items-center gap-2">
+                    <span class="truncate text-xs font-semibold text-slate-200 flex-1">${esc(p.name)}</span>
+                    ${stateTag}
+                    <button type="button" data-c-act="upload" data-id="${esc(p.id)}" class="px-2.5 py-1 rounded bg-cyan-700/80 hover:bg-cyan-600 text-white text-[10px] font-bold flex items-center gap-1 shrink-0">
+                        <i class="fa-solid fa-cloud-arrow-up"></i> Push
+                    </button>
+                </div>`;
+            }).join('');
+        }
+
+        function openCloudModal() {
+            document.getElementById('cloudOverlay').classList.remove('hidden');
+            document.getElementById('inputCloudUrl').value = cloudConfig.url || '';
+            document.getElementById('inputCloudKey').value = cloudConfig.anonKey || '';
+            updateCloudUiChrome();
+            if (cloudSession && cloudSession.access_token) {
+                renderCloudLists();
+                refreshCloudPatches();
+            }
+        }
+        function closeCloudModal() {
+            document.getElementById('cloudOverlay').classList.add('hidden');
+        }
+
+        async function initCloudSync() {
+            loadSavedCloudSession();
+            await loadCloudConfig();
+            const $ = id => document.getElementById(id);
+
+            $('btnCloudSync').addEventListener('click', openCloudModal);
+            $('btnCloudClose').addEventListener('click', closeCloudModal);
+            $('cloudOverlay').addEventListener('pointerdown', e => { if (e.target === $('cloudOverlay')) closeCloudModal(); });
+            $('btnCloudSettings').addEventListener('click', () => $('cloudConfigPanel').classList.toggle('hidden'));
+
+            $('btnCloudConfigSave').addEventListener('click', () => {
+                const url = $('inputCloudUrl').value.trim().replace(/\/+$/, '');
+                const anonKey = $('inputCloudKey').value.trim();
+                if (!url || !anonKey) { setCloudStatus('Enter both Project URL and Anon Key.', true); return; }
+                try { localStorage.setItem('dp2000.cloudConfig', JSON.stringify({ url, anonKey })); } catch (e) {}
+                cloudConfig = { url, anonKey, source: 'local' };
+                $('cloudConfigPanel').classList.add('hidden');
+                updateCloudUiChrome();
+                setCloudStatus('Connection saved.', true);
+            });
+            $('btnCloudConfigClear').addEventListener('click', async () => {
+                try { localStorage.removeItem('dp2000.cloudConfig'); } catch (e) {}
+                await loadCloudConfig();
+                $('inputCloudUrl').value = cloudConfig.url || '';
+                $('inputCloudKey').value = cloudConfig.anonKey || '';
+            });
+
+            $('btnCloudSignIn').addEventListener('click', () => cloudSignIn($('cloudEmailInput').value, $('cloudPassInput').value));
+            $('btnCloudSignUp').addEventListener('click', () => cloudSignUp($('cloudEmailInput').value, $('cloudPassInput').value));
+            $('cloudPassInput').addEventListener('keydown', e => { if (e.key === 'Enter') cloudSignIn($('cloudEmailInput').value, $('cloudPassInput').value); });
+            $('btnCloudSignOut').addEventListener('click', cloudSignOut);
+
+            $('btnCloudRefresh').addEventListener('click', refreshCloudPatches);
+            $('btnCloudUploadAll').addEventListener('click', async () => {
+                if (cloudBusy) return;
+                cloudBusy = true; updateCloudUiChrome();
+                try {
+                    await savePatchNow();
+                    const sess = await ensureCloudSession();
+                    if (!sess) return;
+                    const existingSet = await listCloudSampleHashes(sess);
+                    const all = sortedPatches();
+                    for (let i = 0; i < all.length; i++) {
+                        setCloudStatus(`Uploading ${i + 1} / ${all.length}: ${all[i].name}...`);
+                        await uploadPatchToCloud(all[i].id, existingSet);
+                    }
+                    setCloudStatus(`Uploaded all ${all.length} patches to cloud.`);
+                } catch (err) {
+                    setCloudStatus('Upload failed: ' + (err.message || err));
+                } finally {
+                    cloudBusy = false; updateCloudUiChrome();
+                }
+            });
+            $('btnCloudDownloadAll').addEventListener('click', async () => {
+                if (cloudBusy) return;
+                cloudBusy = true; updateCloudUiChrome();
+                try {
+                    await refreshCloudPatches();
+                    for (let i = 0; i < cloudPatches.length; i++) {
+                        setCloudStatus(`Saving ${i + 1} / ${cloudPatches.length}: ${cloudPatches[i].name}...`);
+                        await downloadCloudPatch(cloudPatches[i], false);
+                    }
+                    setCloudStatus(`Downloaded ${cloudPatches.length} patch${cloudPatches.length === 1 ? '' : 'es'} to local storage.`);
+                } catch (err) {
+                    setCloudStatus('Download failed: ' + (err.message || err));
+                } finally {
+                    cloudBusy = false; updateCloudUiChrome();
+                }
+            });
+
+            $('cloudPatchList').addEventListener('click', async (e) => {
+                const b = e.target.closest('[data-c-act]');
+                if (!b || cloudBusy) return;
+                const act = b.dataset.cAct;
+                const id = b.dataset.id;
+                cloudBusy = true; updateCloudUiChrome();
+                try {
+                    if (act === 'load') {
+                        const row = cloudPatches.find(p => p.id === id);
+                        if (row) await downloadCloudPatch(row, true);
+                    } else if (act === 'delete') {
+                        await deleteCloudPatch(id);
+                    }
+                } catch (err) {
+                    setCloudStatus('Error: ' + (err.message || err));
+                } finally {
+                    cloudBusy = false; updateCloudUiChrome();
+                }
+            });
+
+            $('cloudLocalList').addEventListener('click', async (e) => {
+                const b = e.target.closest('[data-c-act="upload"]');
+                if (!b || cloudBusy) return;
+                cloudBusy = true; updateCloudUiChrome();
+                try {
+                    await uploadPatchToCloud(b.dataset.id);
+                } catch (err) {
+                    setCloudStatus('Upload failed: ' + (err.message || err));
+                } finally {
+                    cloudBusy = false; updateCloudUiChrome();
+                }
+            });
+        }
+
 
         /********************************************************************
          * 10. EVENT LISTENERS & INITIALIZATION
@@ -2861,9 +4311,11 @@
             applyOrientationLayout(startHorizontal, false);
 
             renderPads();
-            selectPad(0, false);
+            selectPad(0, false, true);
             setupRotaryKnobs();
             drawWaveform(null);
+            updateLatencyModeUI();
+            document.getElementById('btnLatencyMode').addEventListener('click', toggleLatencyMode);
 
             // Single Pad File Input handler
             const padFileInput = document.getElementById('padFileInput');
@@ -2872,6 +4324,17 @@
                     loadAudioFileIntoPad(selectedPadIndex, e.target.files[0]);
                     e.target.value = '';
                 }
+            });
+
+            // Layer File Input handler
+            const layerFileInput = document.getElementById('layerFileInput');
+            layerFileInput.addEventListener('change', (e) => {
+                if (e.target.files && e.target.files[0] && pendingLayerUpload) {
+                    const { padIndex, layerIndex } = pendingLayerUpload;
+                    pendingLayerUpload = null;
+                    loadAudioFileIntoLayer(padIndex, layerIndex, e.target.files[0]);
+                }
+                e.target.value = '';
             });
 
             // Batch Kit WAV File Input handler (loads up to 8 WAVs into pads 1..8)
@@ -2910,6 +4373,12 @@
 
             document.getElementById('btnPrevPad').addEventListener('click', () => selectPad(selectedPadIndex - 1, true));
             document.getElementById('btnNextPad').addEventListener('click', () => selectPad(selectedPadIndex + 1, true));
+            document.getElementById('btnHoldPad').addEventListener('click', toggleHoldPad);
+            document.getElementById('btnSwapPad').addEventListener('click', () => {
+                if (heldSwapPadIndex !== null && heldSwapPadIndex !== selectedPadIndex) {
+                    swapPads(heldSwapPadIndex, selectedPadIndex);
+                }
+            });
 
             // Patch Drawer Action Buttons
             document.getElementById('btnPreviewPad').addEventListener('click', () => triggerPad(selectedPadIndex, 1.0));
@@ -2998,6 +4467,101 @@
                 selectPad(selectedPadIndex, true);
             });
 
+            // Sound Layering Panel Controls
+            document.getElementById('btnAddLayer').addEventListener('click', () => {
+                addLayerToPad(selectedPadIndex);
+            });
+            document.querySelectorAll('.layer-mode-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const mode = btn.dataset.layerMode || 'stack';
+                    pads[selectedPadIndex].layerMode = mode;
+                    selectPad(selectedPadIndex, true, true);
+                    showLcdBanner(`LAYER MODE: ${mode === 'roundrobin' ? 'ALT CYCLE' : mode.toUpperCase()}`);
+                });
+            });
+
+            const layerListEl = document.getElementById('layerListContainer');
+            layerListEl.addEventListener('click', (e) => {
+                const btn = e.target.closest('[data-l-act]');
+                if (!btn || btn.tagName === 'SELECT') return;
+                const act = btn.dataset.lAct;
+                const li = parseInt(btn.dataset.layer, 10);
+                const pad = pads[selectedPadIndex];
+                if (!pad) return;
+                if (act === 'preview') {
+                    previewSingleLayer(selectedPadIndex, li);
+                } else if (act === 'mute') {
+                    if (li < 0) pad.l1Muted = !pad.l1Muted;
+                    else if (pad.layers && pad.layers[li]) pad.layers[li].muted = !pad.layers[li].muted;
+                    selectPad(selectedPadIndex, true, true);
+                } else if (act === 'wav') {
+                    if (li < 0) {
+                        padFileInput.click();
+                    } else {
+                        pendingLayerUpload = { padIndex: selectedPadIndex, layerIndex: li };
+                        layerFileInput.click();
+                    }
+                } else if (act === 'delete' && li >= 0) {
+                    removeLayerFromPad(selectedPadIndex, li);
+                }
+            });
+
+            layerListEl.addEventListener('change', (e) => {
+                const sel = e.target.closest('select[data-l-act="source"]');
+                if (sel) {
+                    const li = parseInt(sel.dataset.layer, 10);
+                    const val = sel.value;
+                    sel.value = '';
+                    applyQuickSourceToLayer(selectedPadIndex, li, val);
+                    return;
+                }
+                const num = e.target.closest('input[data-l-num]');
+                if (num) {
+                    const li = parseInt(num.dataset.layer, 10);
+                    const prop = num.dataset.lNum;
+                    const clamped = Math.max(0, Math.min(127, parseInt(num.value, 10) || 0));
+                    num.value = clamped;
+                    const pad = pads[selectedPadIndex];
+                    if (li < 0) {
+                        if (prop === 'velMin') pad.l1VelMin = clamped;
+                        else if (prop === 'velMax') pad.l1VelMax = clamped;
+                    } else if (pad.layers && pad.layers[li]) {
+                        pad.layers[li][prop] = clamped;
+                    }
+                }
+            });
+
+            layerListEl.addEventListener('input', (e) => {
+                const slider = e.target.closest('input[data-l-slider]');
+                if (!slider) return;
+                const li = parseInt(slider.dataset.layer, 10);
+                const prop = slider.dataset.lSlider;
+                const val = Number(slider.value);
+                const pad = pads[selectedPadIndex];
+                const target = li < 0 ? pad : (pad.layers && pad.layers[li]);
+                if (!target) return;
+
+                if (prop === 'gain') {
+                    if (li < 0) pad.l1Gain = val / 100;
+                    else target.gain = val / 100;
+                    const lbl = document.getElementById(`lValMix-${li}`);
+                    if (lbl) lbl.textContent = `${val}%`;
+                } else if (prop === 'pitch' && li >= 0) {
+                    target.pitch = val / 100;
+                    const lbl = document.getElementById(`lValPitch-${li}`);
+                    if (lbl) lbl.textContent = `${target.pitch.toFixed(2)}x`;
+                } else if (prop === 'pan' && li >= 0) {
+                    target.pan = val / 100;
+                    const lbl = document.getElementById(`lValPan-${li}`);
+                    if (lbl) lbl.textContent = val === 0 ? 'C' : (val < 0 ? `L${Math.abs(val)}` : `R${val}`);
+                } else if (prop === 'offsetMs') {
+                    if (li < 0) pad.l1OffsetMs = val;
+                    else target.offsetMs = val;
+                    const lbl = document.getElementById(`lValOffset-${li}`);
+                    if (lbl) lbl.textContent = `${val} ms`;
+                }
+            });
+
             // Simultaneous Keyboard Shortcuts (1-4 / Q-R or 5-8 / A-F)
             const keyMap = {
                 '1': 0, '2': 1, '3': 2, '4': 3,
@@ -3009,8 +4573,9 @@
                 if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
                 if (e.repeat) return;
                 const k = e.key.toLowerCase();
-                // Escape cancels MIDI Learn
+                // Escape cancels MIDI Learn or Held Swap Pad
                 if (k === 'escape' && midiLearnMode) { toggleMidiLearnMode(); return; }
+                if (k === 'escape' && heldSwapPadIndex !== null) { toggleHoldPad(); return; }
                 if (k === 'arrowright' || k === ']') { e.preventDefault(); stepPatch(1); return; }
                 if (k === 'arrowleft' || k === '[') { e.preventDefault(); stepPatch(-1); return; }
                 if (keyMap.hasOwnProperty(k)) {
@@ -3020,7 +4585,9 @@
             });
 
             window.addEventListener('resize', () => {
-                drawWaveform(pads[selectedPadIndex].audioBuffer, true);
+                const pad = pads[selectedPadIndex];
+                const extraBufs = (pad.layers || []).filter(l => !l.muted && l.sourceType !== 'EMPTY').map(l => resolveLayerBuffer(l)).filter(Boolean);
+                drawWaveform(pad.l1Muted ? null : pad.audioBuffer, true, extraBufs);
             });
 
             // MIDI Learn button
@@ -3092,6 +4659,7 @@
             initMidi();
             wireLibraryUi();
             initPatchLibrary();
+            initCloudSync();
             if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
                 navigator.serviceWorker.register('sw.js').catch(() => {});
             }

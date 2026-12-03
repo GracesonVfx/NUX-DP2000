@@ -55,5 +55,20 @@ Sounds are sorted by file name, so number them (`01`, `02` ...) to control which
 ## Notes
 
 - Hardware MIDI: works in Chrome/Edge on desktop and Chrome on Android (USB OTG cable). iPhone/Safari has no Web MIDI, so on iPhone you play by touch.
-- Pad settings (volume, pitch, reverb, delay, filter, pan) are saved per patch automatically.
-- When you replace `index.html` on your host, also change `VERSION` in `sw.js` (for example to `dp2000-v3`) so phones update.
+- Pad settings (volume, pitch, reverb, delay, filter, pan, sound layers) are saved per patch automatically.
+- When you replace `index.html` on your host, also change `VERSION` in `sw.js` (for example to `dp2000-v5`) so phones update.
+
+## 6. Cloud Sync + Hosting on GitHub & Vercel
+
+1. **Create a free Supabase project** at https://supabase.com
+   - Open **SQL Editor** and run the contents of `supabase_schema.sql` (creates the `patches` table, Row-Level Security policies, and private `dp2000-samples` bucket).
+   - Copy your **Project URL** and **Anon / Publishable Key** from **Project Settings -> API**.
+   - *(Optional)* Under **Authentication -> Providers -> Email**, turn off *Confirm email* if you want instant sign-up without email verification.
+2. **Push this folder to GitHub**:
+   - Initialize git inside this folder, commit the files, and push to a GitHub repository.
+3. **Host on Vercel**:
+   - Go to https://vercel.com -> **Add New Project** -> import your GitHub repo (leave Build Command empty, Output Directory `.`).
+   - Add two **Environment Variables** in Vercel:
+     - `SUPABASE_URL` = your Supabase Project URL
+     - `SUPABASE_ANON_KEY` = your Supabase Anon Key
+   - Deploy! Open your Vercel URL on any device, click **CLOUD**, sign in, and tap any cloud patch to save it to local storage and play immediately.

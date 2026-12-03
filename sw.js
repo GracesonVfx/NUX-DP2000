@@ -1,6 +1,6 @@
 // DP-2000 Sample Player - service worker (offline support).
 // Bump VERSION whenever you upload a new index.html so phones pick up the update.
-const VERSION = 'dp2000-v2';
+const VERSION = 'dp2000-v4';
 
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const CDN = [
@@ -29,6 +29,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
     const req = event.request;
     if (req.method !== 'GET') return;
+    const url = new URL(req.url);
+    if (url.pathname.startsWith('/api/') || req.headers.has('Authorization') || req.headers.has('apikey')) return;
 
     // Page loads: try the network first (so updates arrive), fall back to the saved copy when offline.
     if (req.mode === 'navigate') {
