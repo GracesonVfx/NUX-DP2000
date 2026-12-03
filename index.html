@@ -328,11 +328,11 @@
                 <span id="polyVoiceCounter" class="inline-flex items-center gap-1 px-2 py-1 rounded bg-cyan-950/60 text-cyan-300 border border-cyan-500/30 mono-font text-[11px] font-bold">
                     VOICES: 0
                 </span>
-                <!-- MIDI Status Badge -->
-                <span id="midiBadge" class="midi-badge inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-black/40 text-slate-400 font-semibold border border-white/10 mono-font text-[11px]" title="MIDI Status">
+                <!-- MIDI Status Badge (tap to reconnect MIDI & unlock audio) -->
+                <button id="midiBadge" type="button" class="midi-badge cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-black/40 text-slate-400 font-semibold border border-white/10 mono-font text-[11px]" title="MIDI Status — tap to reconnect MIDI device and show connected port name">
                     <i id="midiIcon" class="fa-solid fa-plug"></i>
                     <span id="midiStatus">MIDI: OFF</span>
-                </span>
+                </button>
                 <!-- Audio Output Selector -->
                 <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-black/40 border border-white/10 mono-font text-[11px]">
                     <i class="fa-solid fa-volume-high text-cyan-400"></i>
@@ -1056,46 +1056,67 @@
                 const padIdx = midiNoteMap[note];
                 if (padIdx !== undefined) {
                     triggerPad(padIdx, velocity / 127);
-                    requestAnimationFrame(() => updateMidiBadge('hit'));
+                    requestAnimationFrame(() => {
+                        updateMidiBadge('hit');
+                        if (audioCtx && audioCtx.state === 'suspended') {
+                            showLcdBanner('TAP SCREEN ONCE TO ENABLE AUDIO');
+                        }
+                    });
+                } else {
+                    requestAnimationFrame(() => {
+                        updateMidiBadge('hit');
+                        showLcdBanner(`UNMAPPED NOTE ${midiNoteName(note)} (#${note}) — USE MIDI LEARN`);
+                    });
                 }
             }
         }
 
-        function connectMidiInputs() {
+        function connectMidiInputs(showBanner = false) {
             if (!midiAccess) return;
             midiInputs = [];
             const deviceNames = [];
             midiAccess.inputs.forEach(input => {
+                if (input.state === 'disconnected') return;
                 input.onmidimessage = onMidiMessage;
+                if (input.connection !== 'open' && typeof input.open === 'function') {
+                    input.open().catch(err => console.warn('MIDI port open failed:', input.name, err));
+                }
                 midiInputs.push(input);
-                deviceNames.push(input.name);
+                deviceNames.push(input.name || 'MIDI Input');
             });
 
+            const badge = document.getElementById('midiBadge');
             const devEl = document.getElementById('midiDeviceName');
             if (midiInputs.length > 0) {
+                const namesStr = deviceNames.join(', ');
                 updateMidiBadge('active', `MIDI: ${midiInputs.length} DEV`);
-                if (devEl) devEl.textContent = deviceNames.join(', ');
+                if (badge) badge.title = `Connected: ${namesStr} (tap to reconnect)`;
+                if (devEl) devEl.textContent = namesStr;
+                if (showBanner) showLcdBanner(`MIDI READY: ${namesStr.toUpperCase()}`);
             } else {
                 updateMidiBadge('', 'MIDI: NO DEV');
+                if (badge) badge.title = 'No MIDI device found — tap to scan';
                 if (devEl) devEl.textContent = 'No MIDI device found — connect your NUX pad';
+                if (showBanner) showLcdBanner('NO MIDI INPUT FOUND — CHECK USB / OTG');
             }
         }
 
-        function initMidi() {
+        function initMidi(showBanner = false) {
             if (!navigator.requestMIDIAccess) {
                 updateMidiBadge('error', 'MIDI: N/A');
                 const devEl = document.getElementById('midiDeviceName');
                 if (devEl) devEl.textContent = 'Web MIDI not supported in this browser (use Chrome/Edge)';
+                if (showBanner) showLcdBanner('WEB MIDI NOT SUPPORTED IN THIS BROWSER');
                 return;
             }
 
             navigator.requestMIDIAccess({ sysex: false }).then(access => {
                 midiAccess = access;
-                connectMidiInputs();
+                connectMidiInputs(showBanner);
 
                 // Auto-reconnect when devices plug/unplug
                 midiAccess.onstatechange = () => {
-                    connectMidiInputs();
+                    connectMidiInputs(false);
                     renderMidiNoteGrid();
                 };
 
@@ -1104,6 +1125,7 @@
                 updateMidiBadge('error', 'MIDI: DENIED');
                 const devEl = document.getElementById('midiDeviceName');
                 if (devEl) devEl.textContent = 'MIDI access denied — allow in browser settings';
+                if (showBanner) showLcdBanner('MIDI ACCESS DENIED — ALLOW IN BROWSER');
                 console.warn('MIDI access denied:', err);
             });
         }
@@ -4652,6 +4674,13 @@
                 window.addEventListener(ev, unlock, { capture: true }));
             document.addEventListener('visibilitychange', () => {
                 if (!document.hidden && audioCtx && audioCtx.state !== 'running') audioCtx.resume();
+            });
+
+            // Tap MIDI status badge to reconnect/open ports inside user gesture & inspect device name
+            document.getElementById('midiBadge').addEventListener('click', () => {
+                initAudioEngine();
+                if (audioCtx && audioCtx.state !== 'running') audioCtx.resume();
+                initMidi(true);
             });
 
             // Saved MIDI settings, library UI, patch storage, offline support

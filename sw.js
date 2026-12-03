@@ -1,6 +1,6 @@
 // DP-2000 Sample Player - service worker (offline support).
 // Bump VERSION whenever you upload a new index.html so phones pick up the update.
-const VERSION = 'dp2000-v4';
+const VERSION = 'dp2000-v5';
 
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const CDN = [
