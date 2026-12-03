@@ -14,6 +14,9 @@ create table if not exists public.patches (
 
 alter table public.patches enable row level security;
 
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on table public.patches to authenticated;
+
 drop policy if exists "Users manage own patches" on public.patches;
 create policy "Users manage own patches"
     on public.patches
