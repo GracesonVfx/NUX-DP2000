@@ -310,10 +310,12 @@
 </head>
 <body class="min-h-screen flex flex-col items-center justify-center p-1.5 sm:p-4 select-none">
 
-    <!-- Hidden File Input for Single or Batch WAV/Audio Upload -->
+    <!-- Hidden File Input for Single, Layer, Batch & Sound Folder Browser -->
     <input type="file" id="padFileInput" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a" class="hidden">
     <input type="file" id="layerFileInput" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a" class="hidden">
     <input type="file" id="batchFileInput" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a" multiple class="hidden">
+    <input type="file" id="soundBankFolderInput" webkitdirectory directory multiple class="hidden">
+    <input type="file" id="soundBankFilesInput" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aac,.aif,.aiff" multiple class="hidden">
 
     <!-- MAIN DP-2000 HARDWARE UNIT -->
     <main id="hardwareUnit" class="hardware-chassis w-full max-w-6xl rounded-2xl p-2.5 sm:p-5 flex flex-col gap-3 transition-all duration-200">
@@ -547,6 +549,36 @@
                             <div class="text-xs font-bold tracking-widest text-cyan-300">DP-2000</div>
                         </div>
                     </div>
+                </div>
+            </div>
+
+            <!-- FOLDER SOUND BANK BROWSER (Select a folder and step sounds with Up/Down arrows) -->
+            <div id="soundBankBar" class="bg-black/30 rounded-lg px-3 py-2 border border-white/10 flex flex-wrap items-center gap-2">
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <span class="text-[10px] font-bold tracking-wider text-cyan-300 uppercase mono-font hidden md:inline">
+                        <i class="fa-solid fa-folder-tree mr-1"></i>SOUND FOLDER
+                    </span>
+                    <button id="btnPickSoundFolder" type="button" class="hw-btn px-2.5 py-1 rounded text-[11px] flex items-center gap-1.5" title="Pick a whole folder of sounds and browse with Up/Down arrows">
+                        <i class="fa-solid fa-folder-open"></i> <span>LOAD FOLDER</span>
+                    </button>
+                    <button id="btnPickSoundFiles" type="button" class="hw-btn px-2 py-1 rounded text-[11px] flex items-center gap-1" title="Pick multiple audio files (works on phones/iOS if folder picker is unavailable)">
+                        <i class="fa-solid fa-music"></i> <span>FILES</span>
+                    </button>
+                </div>
+                <select id="soundBankSelect" disabled class="flex-1 min-w-[160px] bg-slate-900/90 border border-slate-700 focus:border-cyan-400 rounded px-2.5 py-1 text-xs text-slate-200 mono-font outline-none disabled:opacity-45">
+                    <option value="">No folder loaded — load a folder or files to step through sounds</option>
+                </select>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button id="btnSoundPrev" type="button" disabled class="hw-btn w-8 h-7 rounded text-xs flex items-center justify-center opacity-45 cursor-not-allowed" title="Previous sound in folder (Arrow Up)">
+                        <i class="fa-solid fa-chevron-up"></i>
+                    </button>
+                    <span id="soundBankCount" class="mono-font text-[11px] text-cyan-300 font-bold min-w-[56px] text-center">0 / 0</span>
+                    <button id="btnSoundNext" type="button" disabled class="hw-btn w-8 h-7 rounded text-xs flex items-center justify-center opacity-45 cursor-not-allowed" title="Next sound in folder (Arrow Down)">
+                        <i class="fa-solid fa-chevron-down"></i>
+                    </button>
+                    <button id="btnSoundAutoPreview" type="button" class="hw-btn active-glow-cyan px-2 py-1 rounded text-[10px] mono-font" title="Auto-play sound when clicking Up/Down arrows">
+                        AUTO PLAY
+                    </button>
                 </div>
             </div>
 
@@ -2030,6 +2062,12 @@
             return { decodedBuffer, newSampleId };
         }
 
+        function clearPendingBankTarget(target) {
+            if (!target) return;
+            target._pendingBankItem = null;
+            target._pendingBankBuffer = null;
+        }
+
         async function loadAudioFileIntoPad(padIndex, file, preview = true) {
             if (!file) return;
             showLcdBanner(`LOADING ${file.name.toUpperCase()}...`);
@@ -2037,6 +2075,7 @@
                 const { decodedBuffer, newSampleId } = await decodeAndStoreAudioFile(file);
                 const cleanName = file.name.replace(/\.[^/.]+$/, '').substring(0, 18).toUpperCase();
                 const pad = pads[padIndex];
+                clearPendingBankTarget(pad);
                 pad.audioBuffer = decodedBuffer;
                 pad.sourceType = 'WAV';
                 pad.sampleId = newSampleId;
@@ -2062,6 +2101,7 @@
                 const { decodedBuffer, newSampleId } = await decodeAndStoreAudioFile(file);
                 const layer = pad.layers[layerIndex];
                 const cleanName = file.name.replace(/\.[^/.]+$/, '').substring(0, 18).toUpperCase();
+                clearPendingBankTarget(layer);
                 layer.audioBuffer = decodedBuffer;
                 layer.sourceType = 'WAV';
                 layer.sampleId = newSampleId;
@@ -2076,6 +2116,212 @@
                 console.error('Audio decode error:', err);
                 showLcdBanner('UNSUPPORTED AUDIO FILE FORMAT');
             }
+        }
+
+        // Folder Sound Bank Browser (browse a folder of WAVs with Up/Down arrows)
+        let soundBank = []; // [{ name, rel, file, buffer }]
+        const padBankCursor = new Map(); // key: `${padIndex}:${layerIndex}` -> bankIdx
+        const soundBankDecodeCache = new Map(); // bankIdx -> AudioBuffer (LRU max 24)
+        let soundBankAutoPreview = true;
+        let lastBankStepAt = 0;
+        let bankCommitTimer = null;
+        const bankStepToken = new Map();
+
+        function updateSoundBankBarUI() {
+            const sel = document.getElementById('soundBankSelect');
+            const prevBtn = document.getElementById('btnSoundPrev');
+            const nextBtn = document.getElementById('btnSoundNext');
+            const countEl = document.getElementById('soundBankCount');
+            const autoBtn = document.getElementById('btnSoundAutoPreview');
+            const hasSounds = soundBank.length > 0;
+            const key = `${selectedPadIndex}:-1`;
+            const cur = padBankCursor.has(key) ? padBankCursor.get(key) : -1;
+
+            if (sel) {
+                sel.disabled = !hasSounds;
+                if (hasSounds && cur >= 0 && cur < soundBank.length) sel.value = String(cur);
+                else if (hasSounds) sel.value = '';
+            }
+            [prevBtn, nextBtn].forEach(b => {
+                if (!b) return;
+                b.disabled = !hasSounds;
+                b.classList.toggle('opacity-45', !hasSounds);
+                b.classList.toggle('cursor-not-allowed', !hasSounds);
+            });
+            if (countEl) {
+                countEl.textContent = hasSounds ? `${cur >= 0 ? cur + 1 : 0} / ${soundBank.length}` : '0 / 0';
+            }
+            if (autoBtn) autoBtn.classList.toggle('active-glow-cyan', soundBankAutoPreview);
+        }
+
+        function loadSoundBankFiles(fileList) {
+            const files = Array.from(fileList || [])
+                .filter(f => isAudioName(f.name))
+                .sort((a, b) => natural(a.webkitRelativePath || a.name, b.webkitRelativePath || b.name));
+            if (files.length === 0) {
+                showLcdBanner('NO AUDIO FILES FOUND IN FOLDER');
+                return;
+            }
+            soundBank = files.map(f => {
+                const rel = f.webkitRelativePath || f.name;
+                const parts = rel.split('/');
+                const folder = parts.length >= 2 ? parts.slice(0, -1).join('/') : '';
+                return { name: f.name, rel, folder, file: f };
+            });
+            soundBankDecodeCache.clear();
+            padBankCursor.clear();
+
+            const sel = document.getElementById('soundBankSelect');
+            if (sel) {
+                sel.innerHTML = '<option value="">Choose sound or press ▲ / ▼...</option>';
+                const groups = new Map();
+                soundBank.forEach((item, idx) => {
+                    const g = item.folder || 'Sounds';
+                    if (!groups.has(g)) groups.set(g, []);
+                    groups.get(g).push({ item, idx });
+                });
+                if (groups.size > 1) {
+                    groups.forEach((list, folderName) => {
+                        const og = document.createElement('optgroup');
+                        og.label = folderName;
+                        list.forEach(({ item, idx }) => {
+                            const opt = document.createElement('option');
+                            opt.value = String(idx);
+                            opt.textContent = `${idx + 1}. ${item.name}`;
+                            og.appendChild(opt);
+                        });
+                        sel.appendChild(og);
+                    });
+                } else {
+                    soundBank.forEach((item, idx) => {
+                        const opt = document.createElement('option');
+                        opt.value = String(idx);
+                        opt.textContent = `${idx + 1}. ${item.name}`;
+                        sel.appendChild(opt);
+                    });
+                }
+            }
+
+            updateSoundBankBarUI();
+            if (editModeActive) renderLayeringPanel(selectedPadIndex);
+            showLcdBanner(`FOLDER READY: ${soundBank.length} SOUNDS (USE ▲ / ▼)`);
+        }
+
+        async function getDecodedBankItem(bankIdx) {
+            if (soundBankDecodeCache.has(bankIdx)) {
+                const buf = soundBankDecodeCache.get(bankIdx);
+                soundBankDecodeCache.delete(bankIdx);
+                soundBankDecodeCache.set(bankIdx, buf);
+                return buf;
+            }
+            initAudioEngine();
+            const item = soundBank[bankIdx];
+            const ab = await item.file.arrayBuffer();
+            const buf = await audioCtx.decodeAudioData(ab);
+            soundBankDecodeCache.set(bankIdx, buf);
+            while (soundBankDecodeCache.size > 24) {
+                soundBankDecodeCache.delete(soundBankDecodeCache.keys().next().value);
+            }
+            return buf;
+        }
+
+        async function commitPendingBankTarget(target, padIndex) {
+            if (!target || !target._pendingBankItem) return;
+            const item = target._pendingBankItem;
+            const buf = target._pendingBankBuffer || target.audioBuffer;
+            if (!libraryReady) {
+                target._pendingBankItem = null;
+                target._pendingBankBuffer = null;
+                return;
+            }
+            try {
+                const ab = await item.file.arrayBuffer();
+                const newId = await addSample(item.name, ab);
+                if (target._pendingBankItem === item) {
+                    target.sampleId = newId;
+                    target._pendingBankItem = null;
+                    target._pendingBankBuffer = null;
+                    if (buf) decodeCache.set(newId, buf);
+                    scheduleGc();
+                }
+            } catch (e) {
+                console.warn('Could not persist bank sample for pad', padIndex, e);
+            }
+        }
+
+        async function commitAllPendingBankSamples() {
+            const tasks = [];
+            pads.forEach((pad, pi) => {
+                if (pad._pendingBankItem) tasks.push(commitPendingBankTarget(pad, pi));
+                if (Array.isArray(pad.layers)) {
+                    pad.layers.forEach(l => {
+                        if (l && l._pendingBankItem) tasks.push(commitPendingBankTarget(l, pi));
+                    });
+                }
+            });
+            if (tasks.length) await Promise.all(tasks);
+        }
+
+        function scheduleBankCommit() {
+            clearTimeout(bankCommitTimer);
+            bankCommitTimer = setTimeout(async () => {
+                await commitAllPendingBankSamples();
+                await savePatchNow(true);
+            }, 900);
+        }
+
+        async function applyBankIndexToTarget(padIndex, layerIndex, bankIdx) {
+            if (!soundBank.length) return;
+            const n = soundBank.length;
+            const idx = ((bankIdx % n) + n) % n;
+            const key = `${padIndex}:${layerIndex}`;
+            padBankCursor.set(key, idx);
+            lastBankStepAt = Date.now();
+            const token = (bankStepToken.get(key) || 0) + 1;
+            bankStepToken.set(key, token);
+
+            if (layerIndex < 0) updateSoundBankBarUI();
+
+            try {
+                const decoded = await getDecodedBankItem(idx);
+                if (bankStepToken.get(key) !== token) return; // superseded by faster arrow click
+
+                const pad = pads[padIndex];
+                const target = layerIndex < 0 ? pad : (pad && pad.layers && pad.layers[layerIndex]);
+                if (!target) return;
+
+                const item = soundBank[idx];
+                const cleanName = item.name.replace(/\.[^/.]+$/, '').substring(0, 18).toUpperCase();
+                target.audioBuffer = decoded;
+                target.sourceType = 'WAV';
+                target.sampleId = null;
+                target.fileName = item.name;
+                target.name = cleanName || `SAMPLE ${padIndex + 1}`;
+                target._pendingBankItem = item;
+                target._pendingBankBuffer = decoded;
+
+                selectPad(padIndex, true, layerIndex >= 0);
+                if (soundBankAutoPreview) {
+                    if (layerIndex < 0) triggerPad(padIndex, 1.0);
+                    else previewSingleLayer(padIndex, layerIndex);
+                }
+                showLcdBanner(`[${idx + 1}/${n}] ${item.name.toUpperCase()}`);
+                scheduleBankCommit();
+            } catch (err) {
+                console.error('Sound bank decode error:', err);
+                showLcdBanner('UNSUPPORTED AUDIO FILE FORMAT');
+            }
+        }
+
+        function stepSoundBank(dir, padIndex = selectedPadIndex, layerIndex = -1) {
+            if (!soundBank.length) {
+                showLcdBanner('LOAD A SOUND FOLDER FIRST');
+                return;
+            }
+            const key = `${padIndex}:${layerIndex}`;
+            const cur = padBankCursor.has(key) ? padBankCursor.get(key) : -1;
+            const nextIdx = cur < 0 ? (dir > 0 ? 0 : soundBank.length - 1) : cur + dir;
+            applyBankIndexToTarget(padIndex, layerIndex, nextIdx);
         }
 
         function addLayerToPad(padIndex) {
@@ -2108,6 +2354,7 @@
             if (!pad) return;
             const target = layerIndex < 0 ? pad : (pad.layers && pad.layers[layerIndex]);
             if (!target) return;
+            clearPendingBankTarget(target);
 
             if (value === 'clear') {
                 target.audioBuffer = null;
@@ -2148,6 +2395,7 @@
 
         function removePatchFromPad(padIndex) {
             const pad = pads[padIndex];
+            clearPendingBankTarget(pad);
             pad.audioBuffer = null;
             pad.sourceType = 'EMPTY';
             pad.sampleId = null;
@@ -2170,6 +2418,7 @@
             initAudioEngine();
             const spec = DEFAULT_PAD_SPECS[padIndex];
             const pad = pads[padIndex];
+            clearPendingBankTarget(pad);
             pad.name = spec.name;
             pad.synthType = spec.synthType;
             pad.sourceType = 'SYNTH';
@@ -2262,6 +2511,7 @@
                     <div class="flex items-center gap-1.5 flex-wrap">
                         <button type="button" data-l-act="preview" data-layer="-1" class="px-2 py-1 rounded bg-slate-800 hover:bg-cyan-600 text-cyan-300 hover:text-white text-[10px] font-bold" title="Preview Layer 1"><i class="fa-solid fa-play"></i></button>
                         <button type="button" data-l-act="mute" data-layer="-1" class="px-2 py-1 rounded text-[10px] font-bold mono-font ${pad.l1Muted ? 'bg-rose-600 text-white' : 'bg-slate-800 text-slate-300 hover:text-white'}" title="Mute/Unmute Layer 1">M</button>
+                        ${soundBank.length ? `<button type="button" data-l-act="bankPrev" data-layer="-1" class="px-2 py-1 rounded bg-slate-800 hover:bg-cyan-600 text-cyan-300 hover:text-white text-[10px]" title="Previous folder sound on L1"><i class="fa-solid fa-chevron-up"></i></button><button type="button" data-l-act="bankNext" data-layer="-1" class="px-2 py-1 rounded bg-slate-800 hover:bg-cyan-600 text-cyan-300 hover:text-white text-[10px]" title="Next folder sound on L1"><i class="fa-solid fa-chevron-down"></i></button>` : ''}
                         <button type="button" data-l-act="wav" data-layer="-1" class="px-2 py-1 rounded bg-amber-500/90 hover:bg-amber-400 text-slate-950 text-[10px] font-bold" title="Load WAV into Layer 1">WAV</button>
                         <select data-l-act="source" data-layer="-1" class="bg-slate-950 border border-slate-700 text-slate-200 text-[10px] rounded px-1.5 py-1 outline-none focus:border-cyan-400 max-w-[130px]">${srcOptions}</select>
                     </div>
@@ -2307,6 +2557,7 @@
                         <div class="flex items-center gap-1.5 flex-wrap">
                             <button type="button" data-l-act="preview" data-layer="${li}" class="px-2 py-1 rounded bg-slate-800 hover:bg-fuchsia-600 text-fuchsia-300 hover:text-white text-[10px] font-bold" title="Preview Layer ${li + 2}"><i class="fa-solid fa-play"></i></button>
                             <button type="button" data-l-act="mute" data-layer="${li}" class="px-2 py-1 rounded text-[10px] font-bold mono-font ${layer.muted ? 'bg-rose-600 text-white' : 'bg-slate-800 text-slate-300 hover:text-white'}" title="Mute/Unmute Layer ${li + 2}">M</button>
+                            ${soundBank.length ? `<button type="button" data-l-act="bankPrev" data-layer="${li}" class="px-2 py-1 rounded bg-slate-800 hover:bg-fuchsia-600 text-fuchsia-300 hover:text-white text-[10px]" title="Previous folder sound on L${li + 2}"><i class="fa-solid fa-chevron-up"></i></button><button type="button" data-l-act="bankNext" data-layer="${li}" class="px-2 py-1 rounded bg-slate-800 hover:bg-fuchsia-600 text-fuchsia-300 hover:text-white text-[10px]" title="Next folder sound on L${li + 2}"><i class="fa-solid fa-chevron-down"></i></button>` : ''}
                             <button type="button" data-l-act="wav" data-layer="${li}" class="px-2 py-1 rounded bg-amber-500/90 hover:bg-amber-400 text-slate-950 text-[10px] font-bold" title="Load or drop WAV into Layer ${li + 2}">WAV</button>
                             <select data-l-act="source" data-layer="${li}" class="bg-slate-950 border border-slate-700 text-slate-200 text-[10px] rounded px-1.5 py-1 outline-none focus:border-fuchsia-400 max-w-[130px]">${srcOptions}</select>
                             <button type="button" data-l-act="delete" data-layer="${li}" class="px-2 py-1 rounded bg-rose-600/80 hover:bg-rose-500 text-white text-[10px]" title="Remove Layer ${li + 2}"><i class="fa-solid fa-trash-can"></i></button>
@@ -2449,6 +2700,7 @@
                 renderPads();
             }
             updateSwapButtonsUI();
+            updateSoundBankBarUI();
 
             // Update Top Stepper Badge
             document.getElementById('selectedPadBadge').textContent = `PAD ${selectedPadIndex + 1}`;
@@ -3079,7 +3331,7 @@
             targetPatchId = id;
             const token = ++loadToken;
             updatePatchBar();
-            if (currentPatchId && currentPatchId !== id) await savePatchNow();
+            if (currentPatchId && currentPatchId !== id) await savePatchNow(true);
             if (!opts.silent) showLcdBanner('LOADING ' + patch.name.toUpperCase() + '...');
             initAudioEngine();
             const buffers = await Promise.all(patch.pads.map(rec => rec.sampleId ? getDecoded(rec.sampleId) : null));
@@ -3162,8 +3414,10 @@
             el.className = 'mono-font text-[10px] ' + (state === 'SAVED' ? 'text-emerald-400' : state === 'SAVING' ? 'text-amber-300' : 'text-rose-400');
         }
 
-        async function savePatchNow() {
+        async function savePatchNow(force = false) {
             if (!libraryReady || !currentPatchId) return;
+            if (!force && (Date.now() - lastBankStepAt) < 900) return;
+            await commitAllPendingBankSamples();
             const sig = settingsSignature();
             if (sig === lastSavedSig) return;
             const patch = patchesById.get(currentPatchId);
@@ -3190,7 +3444,7 @@
         async function gcSamples() {
             if (!libraryReady) return;
             try {
-                await savePatchNow();
+                await savePatchNow(true);
                 const keys = await dbKeys('samples');
                 const used = new Set();
                 patchesById.forEach(p => p.pads.forEach(r => {
@@ -3621,7 +3875,7 @@
             $('btnLibFiles').addEventListener('click', () => $('filesPatchInput').click());
             $('btnLibExportAll').addEventListener('click', async () => {
                 try {
-                    await savePatchNow();
+                    await savePatchNow(true);
                     setLibStatus('Building zip of all patches...');
                     saveBlob(await exportPatches(sortedPatches().map(p => p.id)), 'DP-2000-all-patches.zip');
                     setLibStatus('Exported all patches');
@@ -3667,8 +3921,8 @@
                 updateNavLabels();
             });
 
-            window.addEventListener('pagehide', () => { savePatchNow(); });
-            document.addEventListener('visibilitychange', () => { if (document.hidden) savePatchNow(); });
+            window.addEventListener('pagehide', () => { savePatchNow(true); });
+            document.addEventListener('visibilitychange', () => { if (document.hidden) savePatchNow(true); });
         }
 
         async function initPatchLibrary() {
@@ -4018,7 +4272,7 @@
         }
 
         async function uploadPatchToCloud(patchId, existingSet = null) {
-            await savePatchNow();
+            await savePatchNow(true);
             const sess = await ensureCloudSession();
             if (!sess) throw new Error('Please sign in first.');
             const patch = patchesById.get(patchId);
@@ -4369,6 +4623,29 @@
                 e.target.value = '';
             });
 
+            // Folder Sound Bank Browser Controls
+            const soundBankFolderInput = document.getElementById('soundBankFolderInput');
+            const soundBankFilesInput = document.getElementById('soundBankFilesInput');
+            document.getElementById('btnPickSoundFolder').addEventListener('click', () => soundBankFolderInput.click());
+            document.getElementById('btnPickSoundFiles').addEventListener('click', () => soundBankFilesInput.click());
+            soundBankFolderInput.addEventListener('change', (e) => {
+                if (e.target.files && e.target.files.length) loadSoundBankFiles(e.target.files);
+                e.target.value = '';
+            });
+            soundBankFilesInput.addEventListener('change', (e) => {
+                if (e.target.files && e.target.files.length) loadSoundBankFiles(e.target.files);
+                e.target.value = '';
+            });
+            document.getElementById('soundBankSelect').addEventListener('change', (e) => {
+                if (e.target.value !== '') applyBankIndexToTarget(selectedPadIndex, -1, parseInt(e.target.value, 10));
+            });
+            document.getElementById('btnSoundPrev').addEventListener('click', () => stepSoundBank(-1));
+            document.getElementById('btnSoundNext').addEventListener('click', () => stepSoundBank(1));
+            document.getElementById('btnSoundAutoPreview').addEventListener('click', () => {
+                soundBankAutoPreview = !soundBankAutoPreview;
+                updateSoundBankBarUI();
+            });
+
             // Top Bar Controls
             document.getElementById('btnBatchImport').addEventListener('click', () => batchFileInput.click());
 
@@ -4523,6 +4800,10 @@
                         pendingLayerUpload = { padIndex: selectedPadIndex, layerIndex: li };
                         layerFileInput.click();
                     }
+                } else if (act === 'bankPrev') {
+                    stepSoundBank(-1, selectedPadIndex, li);
+                } else if (act === 'bankNext') {
+                    stepSoundBank(1, selectedPadIndex, li);
                 } else if (act === 'delete' && li >= 0) {
                     removeLayerFromPad(selectedPadIndex, li);
                 }
@@ -4600,6 +4881,8 @@
                 if (k === 'escape' && heldSwapPadIndex !== null) { toggleHoldPad(); return; }
                 if (k === 'arrowright' || k === ']') { e.preventDefault(); stepPatch(1); return; }
                 if (k === 'arrowleft' || k === '[') { e.preventDefault(); stepPatch(-1); return; }
+                if (k === 'arrowup' && soundBank.length) { e.preventDefault(); stepSoundBank(-1); return; }
+                if (k === 'arrowdown' && soundBank.length) { e.preventDefault(); stepSoundBank(1); return; }
                 if (keyMap.hasOwnProperty(k)) {
                     e.preventDefault();
                     triggerPad(keyMap[k], 1.0);
